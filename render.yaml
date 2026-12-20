@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: vibelens-pune
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PILOT_PASSWORD
+        generateValue: true

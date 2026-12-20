@@ -1,0 +1,298 @@
+import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
+
+import {ApiError, api, date, money, photo, type Venue, type Detail, type Visit} from './api'
+import {estimate, rupees} from './budget'
+import MapPanel from './MapPanel'
+import './mint.css'
+import './depth.css'
+
+const pilot=import.meta.env.MODE==='pilot'
+const paths = {
+ pin:'M12 22Q3 14 4 9a8 8 0 1 1 16 0q1 5-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ heart:'M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z',
+ tune:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ cup:'M3 5h14v8a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 6h2a3 3 0 0 1 0 6h-2M2 22h17',
+ wallet:'M20 7H4V5l14-3v5M4 7v13h16V7m0 5h-6v4h6',
+ arrow:'M3 12h17m-7-7 7 7-7 7'
+}
+function Icon({name}:{name:keyof typeof paths}){
+ return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
+}
+function Modal({close,children}:{close:()=>void,children:ReactNode}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[])
+ function dismiss(){
+  const el=dialog.current!
+  if(motionOff())return close()
+  el.classList.add('leaving')
+  Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(close)
+ }
+ return <dialog ref={dialog} aria-labelledby="title" onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
+  <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}>×</button>{children}</div>
+ </dialog>
+}
+const max=2147483647
+function amountInput(value:string,change:(s:string)=>void,placeholder:string){
+ return <input inputMode="numeric" type="text" placeholder={placeholder} value={value} onChange={e=>{
+  const s=e.target.value
+  if(/^\d*$/.test(s)&&Number(s)<=max)change(s)
+ }}/>
+}
+type Plan={area:string,category:string,budget:string}
+const empty:Plan={area:'',category:'',budget:''}
+const categories:Record<string,string>={cafe:'Café',food:'Food',movie:'Cinema',hangout:'Hangout'}
+function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,reset?:boolean)=>void}){
+ const [p,set]=useState(current)
+ const options=(key:'area'|'category',label:string)=><fieldset><legend>{label}</legend><div className="options">
+ {['',...new Set(all.map(v=>v[key]).sort())].map(value=><button type="button" key={value} aria-pressed={p[key]===value} onClick={()=>set({...p,[key]:value})}>{value?(key==='area'?value:categories[value]):'All'}</button>)}
+ </div></fieldset>
+ return <form onSubmit={e=>{e.preventDefault();apply(p)}}>
+  <h2 id="title">Plan your outing</h2>
+  {options('area','Where in Pune?')}{options('category','What kind of place?')}
+  <label>Budget per person (₹){amountInput(p.budget,budget=>set({...p,budget}),'Any budget')}</label>
+  <div className="options">{[100,300,500,800].map(n=><button key={n} type="button" aria-pressed={Number(p.budget)===n} onClick={()=>set({...p,budget:String(n)})}>{money(n)}</button>)}</div>
+  <p className="hint">Enter your return fare on each venue card. Reset clears every fare and filter.</p>
+  <div className="line"><button type="button" onClick={()=>apply(empty,true)}>Reset plan</button><button className="primary">Show places <Icon name="arrow"/></button></div>
+ </form>
+}
+function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
+ const [error,setError]=useState(''),[pending,setPending]=useState(false)
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault()
+  if(pending)return
+  const data=new FormData(e.currentTarget)
+  const body={actual_spend_inr:rupees(String(data.get('spend'))),note:String(data.get('note')).trim()||null}
+  setPending(true)
+  try{done(await api<Visit>('venues/'+id+'/observations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))}
+  catch(err){
+   const status=err instanceof ApiError?err.status:0
+   setError(status===422?'Check the amount and note.':status===429?'Wait a minute before saving again.':
+    status===403?'Reload VibeLens to reconnect.':'Save not confirmed. Your draft is here. Check recent reviews before retrying.')
+   setPending(false)
+  }
+ }
+ return <form className="report" onSubmit={submit}>
+  <h3>Write a review</h3>
+  <label>Venue spend per person (₹, optional)<input type="number" inputMode="numeric" min="0" max={max} name="spend"/></label>
+  <label>Note (optional, up to 280 characters)<textarea name="note" maxLength={280} placeholder="What did you see? Leave out personal details."/></label>
+  <p className="hint">{pilot?'Everyone with pilot access can read this review.':'Saved on this laptop only.'}</p>
+  {error&&<p role="alert">{error}</p>}
+  <button className="primary" disabled={pending}>{pending?'Saving…':'Save review'}</button>
+ </form>
+}
+function Place({venue}:{venue:Venue}){
+ const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
+ const [writing,write]=useState(false),[saved,confirm]=useState(false)
+ useEffect(()=>{let active=true
+ api<Detail>('venues/'+venue.id).then(v=>{if(active)set(v)}).catch(()=>{if(active)fail(true)})
+ return ()=>{active=false}
+ },[venue.id,retry])
+ return <><h2 id="title">{venue.name}</h2>
+ {failed?<><p>{venue.address||venue.area}</p><MapPanel venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
+ <p>{data.address||data.area}</p>
+ <img src={photo(data)} className="detailPhoto" alt={data.name}/>
+ <small>Illustration · See the address for location details.</small>
+ <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
+ <small>Half the listed cost for two. Actual spending varies.</small>
+ <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
+ <MapPanel venue={data}/>
+ <h3>Recent reviews</h3>
+ {saved&&<p role="status">{pilot?'Review shared with the pilot group.':'Review saved locally.'}</p>}
+ {writing?<VisitForm id={venue.id} done={visit=>{
+  set({...data,observations:[visit,...data.observations].sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at)||b.id-a.id).slice(0,20)})
+  write(false);confirm(true)
+ }}/> : <button className="primary add" onClick={()=>{write(true);confirm(false)}}>Add review</button>}
+ {!data.observations.length&&<p>No reviews yet.</p>}
+ {data.observations.map(o=><div className="report" key={o.id}>
+ <p>Spend {money(o.actual_spend_inr)}</p>
+ {o.note&&<p>{o.note}</p>}</div>)}
+ </>}</>
+}
+
+function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
+ const [draft,set]=useState(value)
+ const input=useRef<HTMLInputElement>(null)
+ return <form className="fare" onSubmit={e=>{
+  e.preventDefault()
+  onApply(draft)
+  requestAnimationFrame(()=>{input.current?.focus({preventScroll:true});input.current?.scrollIntoView({block:'nearest'})})
+ }}>
+  <label>Round trip (₹)<input ref={input} inputMode="numeric" placeholder="Unknown" value={draft}
+   pattern="[0-9]*" title="Whole rupees only" onChange={e=>{
+    const raw=e.target.value
+    e.target.setCustomValidity(/^\d*$/.test(raw)&&Number(raw)<=max?'':'Enter a nonnegative whole amount.')
+    set(raw)
+   }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.setCustomValidity('');set(value)}}}/></label>
+  {draft!==value&&<button type="submit">Apply</button>}
+ </form>
+}
+
+function Dropdown({label,value,choices,pick,children,kind}:{
+ label:string,value:string,choices:[string,string][],pick:(v:string)=>void,children:ReactNode,kind:string
+}){
+ const [open,toggle]=useState(false)
+ const root=useRef<HTMLDivElement>(null)
+ const trigger=useRef<HTMLButtonElement>(null)
+ function close(){toggle(false);trigger.current?.focus({preventScroll:true})}
+ useEffect(()=>{
+  if(!open)return
+  const dismiss=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))toggle(false)}
+  document.addEventListener('pointerdown',dismiss)
+  return ()=>document.removeEventListener('pointerdown',dismiss)
+ },[open])
+ return <div className={'dropdown '+kind} ref={root}
+  onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
+  onKeyDown={e=>{
+   if(e.key==='Escape'){close();return}
+   if(!['ArrowDown','ArrowUp'].includes(e.key))return
+   e.preventDefault()
+   const items=Array.from(root.current!.querySelectorAll<HTMLButtonElement>('.pop button'))
+   const i=items.indexOf(document.activeElement as HTMLButtonElement)
+   toggle(true)
+   requestAnimationFrame(()=>items[i<0?(e.key==='ArrowDown'?0:items.length-1):(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus())
+  }}>
+  <button ref={trigger} aria-expanded={open} aria-controls={kind+'-choices'} onClick={()=>toggle(!open)}>{children}<i aria-hidden="true"/></button>
+  <div className="pop" id={kind+'-choices'} role="group" aria-label={label} inert={!open}>
+   {choices.map(([k,text])=><button key={k} aria-pressed={value===k} onClick={()=>{close();pick(k)}}>{text}</button>)}
+  </div>
+ </div>
+}
+
+const preference=window.matchMedia('(prefers-reduced-motion: reduce)')
+function motionOff(){
+ const mode=document.documentElement.dataset.motion
+ return mode?mode==='off':preference.matches
+}
+function MotionControl(){
+ const [enabled,setEnabled]=useState(!motionOff())
+ useEffect(()=>{
+  function sync(){setEnabled(!motionOff())}
+  preference.addEventListener('change',sync)
+  return ()=>preference.removeEventListener('change',sync)
+ },[])
+ return <button className="local motion" aria-pressed={enabled} aria-label="3D motion" onClick={()=>{
+  document.documentElement.dataset.motion=enabled?'off':'on'
+  setEnabled(!enabled)
+ }}><span aria-hidden="true"/>3D motion {enabled?'on':'off'}</button>
+}
+function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
+ const [position,move]=useState(0)
+ const start=useRef<number|null>(null)
+ const swiped=useRef(false)
+ const count=places.length
+ if(!count)return null
+ const index=((position%count)+count)%count
+ const current=places[index]
+ const next=(step:number)=>move(i=>i+step)
+ return <section className="spotlight" aria-label="Featured places" onKeyDown={e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
+ }}>
+  <div className="stage" onPointerMove={tilt} onPointerLeave={resetTilt}
+    onPointerDown={e=>{start.current=e.clientX;swiped.current=false}}
+    onPointerCancel={()=>{start.current=null}}
+    onPointerUp={e=>{
+     if(start.current!==null&&Math.abs(e.clientX-start.current)>38&&count>1){
+      swiped.current=true;next(e.clientX<start.current?1:-1)
+     }
+     start.current=null
+    }}>
+   <div className="stack">
+    {[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
+    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current)view(current)}}>
+     <img key={current.id} src={photo(current)} alt="" draggable={false}/>
+     <span className="caption" aria-live="polite"><span><small>{current.area} · {categories[current.category]}</small>{current.name}</span><Icon name="arrow"/></span>
+    </button>
+   </div>
+  </div>
+  {count>1&&<div className="slides">
+    <button aria-label="Previous photo" onClick={()=>next(-1)}><Icon name="arrow"/></button>
+    <span>{String(index+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>
+    <button aria-label="Next photo" onClick={()=>next(1)}><Icon name="arrow"/></button>
+  </div>}
+ </section>
+}
+
+function tilt(e:React.PointerEvent<HTMLElement>){
+ if(e.pointerType!=='mouse'||motionOff())return
+ const el=e.currentTarget,box=el.getBoundingClientRect()
+ const x=(e.clientX-box.left)/box.width,y=(e.clientY-box.top)/box.height
+ el.style.setProperty('--pitch',(0.5-y)*13+'deg')
+ el.style.setProperty('--yaw',(x-0.5)*18+'deg')
+ el.style.setProperty('--light',x*100+'% '+y*100+'%')
+}
+function resetTilt(e:React.PointerEvent<HTMLElement>){
+ for(const prop of ['--pitch','--yaw','--light'])e.currentTarget.style.removeProperty(prop)
+}
+
+export default function App(){
+ const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
+ const [plan,update]=useState(empty),[editing,edit]=useState(false),[place,view]=useState<Venue>()
+ const [saved,save]=useState<number[]>([]),[only,showSaved]=useState(false)
+ const [revision,renew]=useState(0);const [fares,change]=useState<Record<number,string>>({}),[sort,sortBy]=useState('Featured')
+ useEffect(()=>{
+  let active=true
+  api<Venue[]>('venues').then(v=>{if(active)setVenues(v)}).catch(()=>{if(active)fail(true)})
+  return ()=>{active=false}
+ },[retry])
+ const all=venues||[],limit=rupees(plan.budget)
+ const rows=all.filter(v=>(!only||saved.includes(v.id))&&(!plan.area||v.area===plan.area)&&(!plan.category||plan.category===v.category))
+ .map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
+ if(sort==='Lowest spend')rows.sort((a,b)=>(a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
+ if(sort==='Lowest total')rows.sort((a,b)=>(a.total??Infinity)-(b.total??Infinity))
+ const groups={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
+ const results=rows.filter(r=>r.status!=='over')
+ function apply(p:Plan,reset=false){
+  update(p);edit(false)
+  if(reset){renew(revision+1);change({});showSaved(false);sortBy('Featured')}
+ }
+ return <>
+ <header>
+  <nav className="wrap"><strong><svg width="33" height="37" viewBox="0 0 40 44" aria-hidden="true"><path fill="#9ef4cf" d="M20 43C17 39 1 29 1 19a19 19 0 1 1 38 0c0 10-16 20-19 24"/><path stroke="#073831" strokeWidth="3" strokeLinecap="round" fill="none" d="M14 13v3m12-3v3M12 22q8 11 16 0"/></svg>VibeLens</strong>
+  <div className="dock"><button aria-pressed={!only} onClick={()=>showSaved(false)}>Plan</button><button aria-pressed={only} onClick={()=>showSaved(true)}><Icon name="heart"/> Saved {saved.length||''}</button></div>
+  <MotionControl/></nav>
+  <div className="wrap lead"><div className="intro">
+   <div className="eyebrow">Pune city guide · {pilot?'Pilot':'Local'}</div>
+   <h1 key={String(only)+plan.area}>{only?'Your':'Where to'}<br/><em>{only?'saved places.':'in Pune?'}</em></h1>
+   <p>Compare cafés and restaurants, including the cost of getting there and back.</p>
+   <button className="browse" onClick={()=>{document.querySelector<HTMLButtonElement>('.area>button')?.focus({preventScroll:true});document.querySelector('main')?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})}}>Browse places <Icon name="arrow"/></button>
+  </div>
+  <Spotlight key={[only,plan.area,plan.category].join('/')} places={rows.map(r=>r.v)} view={view}/>
+  </div>
+ </header>
+ <main className="wrap">
+  <div className="bar">
+   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','All Pune'],...Array.from(new Set(all.map(v=>v.area))).sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}>
+    <Icon name="pin"/><span><small>Area</small>{plan.area||'All Pune'}</span></Dropdown>
+   <Dropdown kind="category" label="Category" value={plan.category} choices={[['','All places'],...Object.entries(categories).filter(([k])=>all.some(v=>v.category===k))]} pick={category=>update({...plan,category})}>
+    <Icon name="cup"/><span><small>Category</small>{categories[plan.category]||'All places'}</span></Dropdown>
+   <Dropdown kind="budget" label="Per person" value={plan.budget} choices={[['','Any budget'],...[100,300,500,800].map((n):[string,string]=>[String(n),money(n)]),['custom','Custom amount…']]} pick={budget=>budget==='custom'?edit(true):update({...plan,budget})}>
+    <Icon name="wallet"/><span><small>Per person</small>{limit===null?'Any budget':money(limit)}</span></Dropdown>
+   <button className="primary" onClick={()=>edit(true)}><Icon name="tune"/> Edit plan</button>
+  </div>
+  <div className="line heading"><h2>{only?'Saved':'Compare'} <em>places</em></h2>
+   <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(k=>[k,k])} pick={sortBy}>{sort}</Dropdown></div>
+  {error?<div role="alert">Service unavailable. Please retry in a moment. <button className="primary" onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
+  <p className="hint">Add your return fare to see the total. Leave it blank if unknown, or enter ₹0 for free travel.</p>
+  {!results.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!rows.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>apply(empty,true)}>Reset plan ↗</button></div>}
+  <div className="grid">
+  {Object.entries(groups).flatMap(([key,title])=>{
+   const items=rows.filter(r=>r.status===key)
+   if(!items.length)return []
+   return [<h3 key={key}>{title} <span>{items.length}</span></h3>,...items.map(({v,total})=>
+    <article key={v.id} data-venue={v.id}>
+     <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><img src={photo(v)} alt=""/></button>
+     <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
+     <div className="body"><h4>{v.name}</h4><small>{categories[v.category]}</small>
+     <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
+      <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
+     <div className="line"><div><small>Total / person</small><b key={total} aria-live="polite">{money(total)}</b></div><button className="view" onClick={()=>view(v)}>Details <Icon name="arrow"/></button></div>
+     <small>District · Checked {date(v.last_checked_at)}</small></div>
+    </article>)]
+  })}</div>
+  <p className="hint">Estimates use half the District listing price for two. Images are illustrations. Fares and saves clear on refresh.</p>
+  </>}
+ </main>
+ {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/></Modal>}
+ {place&&<Modal close={()=>view(undefined)}><Place venue={place}/></Modal>}
+ </>
+}
