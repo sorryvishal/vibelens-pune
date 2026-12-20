@@ -2,6 +2,8 @@
 
 A mobile-friendly outing planner for Pune. Pick an area, category and per-person budget. Compare venue estimates, enter a round-trip fare, explore a route and write a review.
 
+Vibe-coded by [@sorryvishal](https://github.com/sorryvishal) with **OpenAI Codex**. I shaped the features and design, and used Codex to write, debug and test the code.
+
 ## What the numbers mean
 
 An empty fare means unknown. Enter zero only for free travel. Venue estimates use half the listed price for two and are not minimum orders. The 12 listings in the seed are a dated snapshot. Each record has its own source and check date. Illustrations do not depict actual interiors.
