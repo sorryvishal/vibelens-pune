@@ -27,7 +27,9 @@ test('pilot authentication, restricted paths and write protection',async t=>{
  const post={method:'POST',body:'{}',headers:{...headers,'Content-Type':'application/json'}}
  for(const file of ['/goodluck.jpg','/vaishali.jpg'])assert.equal((await fetch(root+file)).status,401)
  assert.equal((await fetch(root+'/other.jpg',{headers})).status,404)
- assert.equal((await fetch(root+'/healthz')).status,200)
+ const health=await fetch(root+'/healthz')
+ assert.equal(health.status,200)
+ assert.equal(health.headers.get('permissions-policy'),'geolocation=(self), camera=(), microphone=()')
  assert.equal((await fetch(root+'/api/venues')).status,401)
  assert.equal((await fetch(root+'/',{headers:{Authorization:'Basic wrong'}})).status,401)
  assert.equal((await fetch(root+'/api/venues',{headers})).status,200)

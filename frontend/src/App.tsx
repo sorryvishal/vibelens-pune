@@ -2,6 +2,8 @@ import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type React
 
 import {ApiError, api, date, money, photo, photos, type Venue, type Detail, type Visit} from './api'
 import {estimate, rupees} from './budget'
+import {useNearby} from './useNearby'
+import type {Point} from './nearby'
 import MapPanel from './MapPanel'
 import './mint.css'
 import './depth.css'
@@ -52,7 +54,7 @@ const categories:Record<string,string>={cafe:'Café',food:'Food',movie:'Cinema',
 function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,reset?:boolean)=>void}){
  const [p,set]=useState(current)
  const options=(key:'area'|'category',label:string)=><fieldset><legend>{label}</legend><div className="options">
- {['',...new Set(all.map(v=>v[key]).sort())].map(value=><button type="button" key={value} aria-pressed={p[key]===value} onClick={()=>set({...p,[key]:value})}>{value?(key==='area'?value:categories[value]):'All'}</button>)}
+ {(key==='area'?['','Deccan']:['',...new Set(all.map(v=>v[key]).sort())]).map(value=><button type="button" key={value} aria-pressed={p[key]===value} onClick={()=>set({...p,[key]:value})}>{value?(key==='area'?value:categories[value]):key==='area'?'Pune city':'All'}</button>)}
  </div></fieldset>
  return <form onSubmit={e=>{e.preventDefault();apply(p)}}>
   <h2 id="title">Plan your outing</h2>
@@ -88,7 +90,7 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   <button className="primary" disabled={pending}>{pending?'Saving…':'Save review'}</button>
  </form>
 }
-function Place({venue}:{venue:Venue}){
+function Place({venue,origin}:{venue:Venue,origin?:Point}){
  const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
  const [writing,write]=useState(false),[saved,confirm]=useState(false)
  useEffect(()=>{let active=true
@@ -96,14 +98,15 @@ function Place({venue}:{venue:Venue}){
  return ()=>{active=false}
  },[venue.id,retry])
  return <><h2 id="title">{venue.name}</h2>
- {failed?<><p>{venue.address||venue.area}</p><MapPanel venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
+ {failed?<><p>{venue.address||venue.area}</p><MapPanel origin={origin} venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
  <p>{data.address||data.area}</p>
  <img src={photo(data)} className="detailPhoto" alt={data.name}/>
  <PhotoCredit venue={data}/>
+ {data.source?.startsWith('https://www.district.in/dining/pune/')&&<a className="galleryLink" href={data.source} target="_blank" rel="noopener noreferrer">View venue photos on District ↗</a>}
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
  <small>Half the listed cost for two. Actual spending varies.</small>
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
- <MapPanel venue={data}/>
+ <MapPanel origin={origin} venue={data}/>
  <h3>Recent reviews</h3>
  {saved&&<p role="status">{pilot?'Review shared with the pilot group.':'Review saved locally.'}</p>}
  {writing?<VisitForm id={venue.id} done={visit=>{
@@ -193,17 +196,19 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
  const [position,move]=useState(0)
  const start=useRef<number|null>(null)
  const swiped=useRef(false)
- const [playing,play]=useState(false)
+ const [playing,play]=useState(true)
  const count=places.length
  useEffect(()=>{
   if(!playing||count<2)return
-  const timer=setInterval(()=>{if(!document.hidden&&!document.querySelector('dialog[open]'))move(i=>i+1)},5500)
+  const timer=setInterval(()=>{
+   if(!document.hidden&&!document.querySelector('dialog[open]')&&start.current===null)move(i=>i+1)
+  },5000)
   return ()=>clearInterval(timer)
- },[playing,count])
+ },[playing,count,position])
  if(!count)return null
  const index=((position%count)+count)%count
  const current=places[index]
- const next=(step:number)=>{play(false);move(i=>i+step)}
+ const next=(step:number)=>{move(i=>i+step)}
  return <section className="spotlight" aria-label="Featured places" aria-roledescription="carousel" onKeyDown={e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
  }}>
@@ -218,7 +223,7 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
     }}>
    <div className="stack">
     {[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
-    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current){play(false);view(current)}}}>
+    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current){view(current)}}}>
      <img key={current.id} src={photo(current)} alt="" draggable={false}/>
      <span className="caption" aria-live={playing?'off':'polite'}><span><small>{current.area} · {photos[current.name]?"Photo":"Illustration"}</small>{current.name}</span><Icon name="arrow"/></span>
     </button>
@@ -227,7 +232,7 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
   {count>1&&<>
    <div className="progressRail">
     {places.map((v,i)=><button key={v.id} aria-label={'Show '+v.name} aria-current={index===i?'true':undefined}
-     onClick={()=>{play(false);move(i)}}/>)}
+     onClick={()=>{move(i)}}/>)}
    </div>
    <div className="slides">
     <button aria-label="Previous photo" onClick={()=>next(-1)}><Icon name="arrow"/></button>
@@ -269,6 +274,8 @@ function restore(){
 }
 
 export default function App(){
+ const {near,status,detect,disable}=useNearby()
+ const distances=near?.inRange?near.distances:undefined
  const [initial]=useState(restore)
  const [storageFailed,warn]=useState(false)
  const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
@@ -291,6 +298,7 @@ export default function App(){
  const all=venues||[],limit=rupees(plan.budget)
  const rows=all.filter(v=>(!only||saved.includes(v.id))&&(!plan.area||v.area===plan.area)&&(!plan.category||plan.category===v.category))
  .map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
+ if(distances&&sort==='Featured')rows.sort((a,b)=>(distances[a.v.name]??Infinity)-(distances[b.v.name]??Infinity))
  if(sort==='Lowest spend')rows.sort((a,b)=>(a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
  if(sort==='Lowest total')rows.sort((a,b)=>(a.total??Infinity)-(b.total??Infinity))
  const groups={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
@@ -310,21 +318,26 @@ export default function App(){
    <p>Compare cafés and restaurants, including the cost of getting there and back.</p>
    <button className="browse" onClick={()=>{document.querySelector<HTMLButtonElement>('.area>button')?.focus({preventScroll:true});document.querySelector('main')?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})}}>Browse places <Icon name="arrow"/></button>
   </div>
-  <Spotlight key={[only,plan.area,plan.category].join('/')} places={rows.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
+  <Spotlight key={[only,plan.area,plan.category].join('/')} places={distances?rows.map(r=>r.v):rows.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
   </div>
  </header>
  <main className="wrap">
   <div className="bar">
-   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','All Pune'],...Array.from(new Set(all.map(v=>v.area))).sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}>
-    <Icon name="pin"/><span><small>Area</small>{plan.area||'All Pune'}</span></Dropdown>
+   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],['Deccan','Deccan']]} pick={area=>update({...plan,area})}>
+    <Icon name="pin"/><span><small>Area</small>{plan.area||'Pune city'}</span></Dropdown>
    <Dropdown kind="category" label="Category" value={plan.category} choices={[['','All places'],...Object.entries(categories).filter(([k])=>all.some(v=>v.category===k))]} pick={category=>update({...plan,category})}>
     <Icon name="cup"/><span><small>Category</small>{categories[plan.category]||'All places'}</span></Dropdown>
    <Dropdown kind="budget" label="Per person" value={plan.budget} choices={[['','Any budget'],...[100,300,500,800].map((n):[string,string]=>[String(n),money(n)]),['custom','Custom amount…']]} pick={budget=>budget==='custom'?edit(true):update({...plan,budget})}>
     <Icon name="wallet"/><span><small>Per person</small>{limit===null?'Any budget':money(limit)}</span></Dropdown>
    <button className="primary" onClick={()=>edit(true)}><Icon name="tune"/> Edit plan</button>
   </div>
+  <div className="nearby">
+   <Icon name="pin"/><div><b role="status">{status}</b>
+    <small>{near?'Nearest city via GeoNames. Location stays here unless you request directions.':'Optional location for nearby places. You can also browse Pune city or Deccan.'}</small></div>
+   {near?<button onClick={disable}>Turn off</button>:<button onClick={detect} disabled={status==='Checking location…'}>Locate me</button>}
+  </div>
   <div className="line heading"><h2>{only?'Saved':'Compare'} <em>places</em></h2>
-   <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(k=>[k,k])} pick={sortBy}>{sort}</Dropdown></div>
+   <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(k=>[k,distances&&k==='Featured'?'Nearest':k])} pick={sortBy}>{distances&&sort==='Featured'?'Nearest':sort}</Dropdown></div>
   {error?<div role="alert">Service unavailable. Please retry in a moment. <button className="primary" onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
   <p className="hint">Add your return fare to see the total. Leave it blank if unknown, or enter ₹0 for free travel.</p>
   {!results.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!rows.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>apply(empty,true)}>Reset plan ↗</button></div>}
@@ -336,7 +349,7 @@ export default function App(){
     <article key={v.id} data-venue={v.id}>
      <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><img src={photo(v)} alt=""/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
-     <div className="body"><h4>{v.name}</h4><small>{categories[v.category]}</small>
+     <div className="body"><h4>{v.name}</h4><small>{categories[v.category]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
      <div className="line"><div><small>Total / person</small><b key={total} aria-live="polite">{money(total)}</b></div><button className="view" onClick={()=>view(v)}>Details <Icon name="arrow"/></button></div>
@@ -348,6 +361,6 @@ export default function App(){
   </>}
  </main>
  {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/></Modal>}
- {place&&<Modal close={()=>view(undefined)}><Place venue={place}/></Modal>}
+ {place&&<Modal close={()=>view(undefined)}><Place venue={place} origin={near?.point}/></Modal>}
  </>
 }

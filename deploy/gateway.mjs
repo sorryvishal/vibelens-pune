@@ -10,7 +10,7 @@ export function gateway(host,password,token,upstream='http://127.0.0.1:8787'){
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
-  res.setHeader('Permissions-Policy','geolocation=(), camera=(), microphone=()')
+  res.setHeader('Permissions-Policy','geolocation=(self), camera=(), microphone=()')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
   try{
    const path=req.url

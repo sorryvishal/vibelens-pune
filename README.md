@@ -44,7 +44,9 @@ The integration suite uses disposable databases. On the configured Windows setup
 
 See [deployment instructions](deploy/README.md). The web service serves the built interface and forwards selected requests to Rust over loopback. Only pilot participants should have the shared password. They can read each other's reviews. The database records submission time automatically. Avoid personal information.
 
-The map loads after an explicit request. Google receives the destination, any entered starting point and the network address. The app does not ask for GPS. Applied fares and saved venue IDs survive refresh within the same tab using session storage. Review drafts and starting points are never saved there. Bike routes open Google Maps only on request. Other modes stay embedded.
+Location is optional. The browser requests one reading on load. Distances are straight-line estimates from the District listing coordinates, sorted within each budget group. The pilot only ranks nearby venues within 15 km of the closest listing and rejects readings with uncertainty above 5 km. City names indicate the nearest listed Indian town within 25 km, not administrative boundaries. The offline city index uses names and rounded coordinates from [GeoNames cities15000](https://download.geonames.org/export/dump/), filtered to India excluding PPLX, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Only an explicit map or route action contacts Google. Google receives the destination, network address and, for routes, the selected start (device coordinates rounded to four decimals or a typed override). Bike routes open Google Maps separately. Applied fares and saved venue IDs survive refresh within the same tab using session storage. Review drafts and starting points are never saved there.
 
 Please read [SECURITY.md](SECURITY.md) before reporting issues.
 
