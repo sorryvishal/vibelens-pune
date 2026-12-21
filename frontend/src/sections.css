@@ -1,0 +1,30 @@
+.scenery{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.scenery img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s,transform .9s var(--curve);transform:scale(1.08)}
+.scenery img.lit{opacity:.55;transform:scale(1)}
+.scenery:after{content:"";position:absolute;inset:0;background:linear-gradient(98deg,#062923d9,transparent 95%)}
+.fan{display:flex;align-items:center;gap:clamp(5px,1vw,14px);padding:32px 4px 16px;scroll-margin-top:300px}
+.fan button{min-width:0;flex:1;max-width:135px;flex-direction:column;gap:6px;padding:5px 5px 9px;border-radius:17px;background:#fffdf3;color:#102c26;box-shadow:0 8px 20px #021e1c52;font-size:clamp(13px,1.2vw,16px);transition:transform .44s var(--curve),background .3s}
+.fan img{width:100%;aspect-ratio:1.65;object-fit:cover;border-radius:12px}
+.fan button:hover,.fan button:focus-visible{background:var(--mint);z-index:1}
+.fan button:first-child:not(:only-child){transform:translateY(6px) rotate(-7deg)}
+.fan button:last-child:not(:only-child){transform:translateY(6px) rotate(7deg)}
+:root:not([data-motion=off]) .fan button:is(:hover,:focus-visible){transform:translateY(-12px) scale(1.08)}
+@media(prefers-reduced-motion:reduce){
+ :root:not([data-motion=on]) .fan button:nth-child(n){transform:none}
+}
+.collection{margin:32px 0 48px;border-top:1px solid #75968955}
+.collection>.line{margin:18px 0}
+.collection h3{font:italic clamp(26px,3.2vw,42px)/1.2 Georgia,serif;letter-spacing:-.04em;scroll-margin-top:24px;color:var(--green)}
+.collection h3 span{display:inline-block;vertical-align:middle;font:600 14px "Segoe UI",sans-serif;letter-spacing:0;border-radius:20px;background:#aaf6d54d;padding:5px 10px}
+.collection>.line button{font-size:14px;color:var(--green);min-height:44px}
+.collection>.line button:hover{color:#082e28}
+.budgetState{display:block;margin:6px 0;font-weight:600}
+.budgetState.fits{color:var(--green)}
+.budgetState.over{color:#a43c20}
+[data-theme=dark] .body small.budgetState.over{color:#ffbcac}
+@media(max-width:760px){
+ .fan{max-width:420px;margin:auto;padding:22px 4px 12px;gap:8px}
+ .fan button{font-size:clamp(11px,3.3vw,14px);padding:4px 4px 7px;border-radius:13px}
+ .fan img{aspect-ratio:2;border-radius:9px}
+ .collection>.line button{padding:6px;font-size:12px}
+}

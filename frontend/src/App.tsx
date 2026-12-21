@@ -11,6 +11,7 @@ import MapPanel from './MapPanel'
 import './mint.css'
 import './depth.css'
 import './upgrade.css'
+import './sections.css'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
@@ -54,7 +55,37 @@ function amountInput(value:string,change:(s:string)=>void,placeholder:string){
 }
 type Plan={area:string,category:string,budget:string}
 const empty:Plan={area:'',category:'',budget:''}
-const categories:Record<string,string>={cafe:'Café',food:'Food',movie:'Cinema',hangout:'Hangout'}
+const categories:Record<string,string>={cafe:'Café',food:'Restaurant',movie:'Theatre',hangout:'Hangout'}
+const collections=[
+ {key:'food',label:'Restaurants',cover:'/vaishali.jpg'},
+ {key:'cafe',label:'Cafés',cover:'/goodluck.jpg'},
+ {key:'movie',label:'Theatres',cover:'/movie.svg'},
+ {key:'hangout',label:'Hangouts',cover:'/hangout.svg'},
+]
+
+function jumpTo(id:string){
+ const target=document.getElementById(id)
+ target?.focus({preventScroll:true})
+ target?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})
+}
+
+function CollectionPicker({available}:{available:string[]}){
+ const [preview,show]=useState('')
+ return <>
+  <div className="scenery" aria-hidden="true">
+   {collections.filter(c=>available.includes(c.key)).map(c=>
+    <img key={c.key} src={c.cover} alt="" className={preview===c.key?'lit':''}/>)}
+  </div>
+  <div role="group" aria-label="Jump to a section" className="fan" id="collections" tabIndex={-1}
+   onPointerLeave={()=>show('')} onBlur={()=>show('')}>
+   {collections.filter(c=>available.includes(c.key)).map(c=>
+    <button key={c.key} onPointerEnter={()=>show(c.key)} onFocus={()=>show(c.key)}
+     onClick={()=>jumpTo('section-'+c.key)} aria-controls={'section-'+c.key}>
+     <img alt="" src={c.cover}/>{c.label}
+    </button>)}
+  </div>
+ </>
+}
 function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,reset?:boolean)=>void}){
  const [p,set]=useState(current)
  const options=(key:'area'|'category',label:string)=><fieldset><legend>{label}</legend><div className="options">
@@ -337,6 +368,12 @@ export default function App(){
  if(sort==='Lowest total')rows.sort((a,b)=>(a.total??Infinity)-(b.total??Infinity))
  const groups:Record<string,string>={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
  const results=rows.filter(r=>r.status!=='over')
+ const priority=Object.keys(groups)
+ const sections=collections.map(c=>{
+  const items=rows.filter(r=>r.v.category===c.key)
+  if(sort==='Featured'&&!distances)items.sort((a,b)=>priority.indexOf(a.status)-priority.indexOf(b.status))
+  return {...c,items}
+ }).filter(c=>c.items.length)
  function apply(p:Plan,reset=false){
   update(p);edit(false)
   if(reset){select([]);renew(revision+1);change({});showSaved(false);sortBy('Featured')}
@@ -349,8 +386,7 @@ export default function App(){
   <div className="wrap lead"><div className="intro">
    <div className="eyebrow">Pune city guide · {pilot?'Pilot':'Local'}</div>
    <h1 key={String(only)+plan.area}>{only?'Your':'Where to'}<br/><em>{only?'saved places.':'in Pune?'}</em></h1>
-   <p>Compare cafés and restaurants, including the cost of getting there and back.</p>
-   <button className="browse" onClick={()=>{document.querySelector<HTMLButtonElement>('.area>button')?.focus({preventScroll:true});document.querySelector('main')?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})}}>Browse places <Icon name="arrow"/></button>
+   {sections.length>0?<CollectionPicker available={sections.map(c=>c.key)}/>:<button className="browse" onClick={()=>jumpTo('places')}>Browse places <Icon name="arrow"/></button>}
   </div>
   <Spotlight key={[only,plan.area,plan.category,plan.budget].join('/')} places={distances?results.map(r=>r.v):results.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
   </div>
@@ -375,28 +411,32 @@ export default function App(){
     <small>{near?'Nearest city via GeoNames. Location stays here unless you request directions.':'Optional location for nearby places. You can also browse Pune city or Deccan.'}</small></div>
    {near?<button onClick={disable}>Turn off</button>:<button onClick={detect} disabled={status==='Checking location…'}>Locate me</button>}
   </div>
-  <div className="line heading"><h2>{only?'Saved':'Compare'} <em>places</em></h2>
+  <div className="line heading" id="places" tabIndex={-1}><h2>{only?'Saved':'Compare'} <em>places</em></h2>
    <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(k=>[k,distances&&k==='Featured'?'Nearest':k])} pick={sortBy}>{distances&&sort==='Featured'?'Nearest':sort}</Dropdown></div>
   {error?<div role="alert">Service unavailable. Please retry in a moment. <button className="primary" onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
   <p className="hint">Add your return fare to see the total. Leave it blank if unknown, or enter ₹0 for free travel.</p>
   {!results.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!rows.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>apply(empty,true)}>Reset plan ↗</button></div>}
-  <div className="grid">
-  {Object.entries(groups).flatMap(([key,title])=>{
-   const items=rows.filter(r=>r.status===key)
-   if(!items.length)return []
-   return [<h3 key={key}>{title} <span>{items.length}</span></h3>,...items.map(({v,total})=>
+  {sections.map(({key,label,items})=>
+   <section className="collection" key={key} aria-labelledby={'section-'+key}>
+    <div className="line">
+     <h3 id={'section-'+key} tabIndex={-1}>{label} <span>{items.length}</span></h3>
+     <button onClick={()=>jumpTo('collections')}>Back to top ↑</button>
+    </div>
+    <div className="grid">
+    {items.map(({v,total,status})=>
     <article key={v.id} data-venue={v.id}>
      <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><img src={photo(v)} alt=""/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
-     <div className="body"><h4>{v.name}</h4><small>{categories[v.category]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
+     <div className="body"><h4>{v.name}</h4><small className={'budgetState '+status}>{groups[status]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
      <Hours venue={v} now={now}/>
      <button className="pick" aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
      <div className="line"><div><small>Total / person</small><b key={total} aria-live="polite">{money(total)}</b></div><button className="view" onClick={()=>view(v)}>Details <Icon name="arrow"/></button></div>
      <small>{v.category==='movie'?'BookMyShow':'District'} · Checked {date(v.last_checked_at)}</small></div>
-    </article>)]
-  })}</div>
+    </article>)}
+    </div>
+   </section>)}
   <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Other images are illustrations.</p>
   <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares stay in this browser until cleared. Shared links contain filters and comparison IDs only.'}</p>
   </>}
