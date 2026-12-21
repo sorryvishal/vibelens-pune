@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
+import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 
-import {ApiError, api, date, money, photo, type Venue, type Detail, type Visit} from './api'
+import {ApiError, api, date, money, photo, photos, type Venue, type Detail, type Visit} from './api'
 import {estimate, rupees} from './budget'
 import MapPanel from './MapPanel'
 import './mint.css'
@@ -20,7 +20,15 @@ function Icon({name}:{name:keyof typeof paths}){
 }
 function Modal({close,children}:{close:()=>void,children:ReactNode}){
  const dialog=useRef<HTMLDialogElement>(null)
- useEffect(()=>{const el=dialog.current!;el.showModal();return ()=>el.close()},[])
+ useLayoutEffect(()=>{
+  const opener=document.activeElement
+  const el=dialog.current!
+  el.showModal()
+  return ()=>{
+   el.close()
+   if(opener instanceof HTMLElement && opener.isConnected)opener.focus({preventScroll:true})
+  }
+ },[])
  function dismiss(){
   const el=dialog.current!
   if(motionOff())return close()
@@ -91,7 +99,7 @@ function Place({venue}:{venue:Venue}){
  {failed?<><p>{venue.address||venue.area}</p><MapPanel venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
  <p>{data.address||data.area}</p>
  <img src={photo(data)} className="detailPhoto" alt={data.name}/>
- <small>Illustration · See the address for location details.</small>
+ <PhotoCredit venue={data}/>
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
  <small>Half the listed cost for two. Actual spending varies.</small>
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
@@ -107,6 +115,12 @@ function Place({venue}:{venue:Venue}){
  <p>Spend {money(o.actual_spend_inr)}</p>
  {o.note&&<p>{o.note}</p>}</div>)}
  </>}</>
+}
+
+function PhotoCredit({venue}:{venue:Venue}){
+ const info=photos[venue.name]
+ if(!info)return <small>Illustration · Not a photograph of this place.</small>
+ return <small>Photo by <a href={'https://commons.wikimedia.org/wiki/File:'+info.file} target="_blank" rel="noreferrer">{info.author}</a> · <a href={'https://creativecommons.org/licenses/by-sa/'+info.license+'/'} target="_blank" rel="noreferrer">CC BY-SA {info.license}</a> · Cropped to fit</small>
 }
 
 function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
@@ -179,12 +193,18 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
  const [position,move]=useState(0)
  const start=useRef<number|null>(null)
  const swiped=useRef(false)
+ const [playing,play]=useState(false)
  const count=places.length
+ useEffect(()=>{
+  if(!playing||count<2)return
+  const timer=setInterval(()=>{if(!document.hidden&&!document.querySelector('dialog[open]'))move(i=>i+1)},5500)
+  return ()=>clearInterval(timer)
+ },[playing,count])
  if(!count)return null
  const index=((position%count)+count)%count
  const current=places[index]
- const next=(step:number)=>move(i=>i+step)
- return <section className="spotlight" aria-label="Featured places" onKeyDown={e=>{
+ const next=(step:number)=>{play(false);move(i=>i+step)}
+ return <section className="spotlight" aria-label="Featured places" aria-roledescription="carousel" onKeyDown={e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
  }}>
   <div className="stage" onPointerMove={tilt} onPointerLeave={resetTilt}
@@ -198,17 +218,26 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
     }}>
    <div className="stack">
     {[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
-    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current)view(current)}}>
+    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current){play(false);view(current)}}}>
      <img key={current.id} src={photo(current)} alt="" draggable={false}/>
-     <span className="caption" aria-live="polite"><span><small>{current.area} · {categories[current.category]}</small>{current.name}</span><Icon name="arrow"/></span>
+     <span className="caption" aria-live={playing?'off':'polite'}><span><small>{current.area} · {photos[current.name]?"Photo":"Illustration"}</small>{current.name}</span><Icon name="arrow"/></span>
     </button>
    </div>
   </div>
-  {count>1&&<div className="slides">
+  {count>1&&<>
+   <div className="progressRail">
+    {places.map((v,i)=><button key={v.id} aria-label={'Show '+v.name} aria-current={index===i?'true':undefined}
+     onClick={()=>{play(false);move(i)}}/>)}
+   </div>
+   <div className="slides">
     <button aria-label="Previous photo" onClick={()=>next(-1)}><Icon name="arrow"/></button>
     <span>{String(index+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>
     <button aria-label="Next photo" onClick={()=>next(1)}><Icon name="arrow"/></button>
-  </div>}
+    <button className="player" aria-label={playing?'Pause slideshow':'Play slideshow'} onClick={()=>play(!playing)}>
+     <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={playing?'M4 3h4v14H4zm8 0h4v14h-4z':'M5 2l13 8-13 8z'}/></svg>
+     {playing?'Pause':'Play'}
+    </button>
+   </div></>}
  </section>
 }
 
@@ -224,11 +253,36 @@ function resetTilt(e:React.PointerEvent<HTMLElement>){
  for(const prop of ['--pitch','--yaw','--light'])e.currentTarget.style.removeProperty(prop)
 }
 
+const storeKey='vibelens:tab:v1'
+function restore(){
+ const saved:number[]=[],fares:Record<number,string>={}
+ try{
+  const data=JSON.parse(sessionStorage.getItem(storeKey)||'{}')
+  if(Array.isArray(data?.saved))for(const id of data.saved){
+   if(Number.isSafeInteger(id)&&id>0&&!saved.includes(id))saved.push(id)
+  }
+  for(const [id,value] of Object.entries(data?.fares??{})){
+   if(/^[1-9]\d*$/.test(id)&&typeof value==='string'&&/^\d+$/.test(value)&&Number(value)<=2147483647)fares[Number(id)]=value
+  }
+ }catch{/* Storage may be unavailable in a private browser. */}
+ return {saved,fares}
+}
+
 export default function App(){
+ const [initial]=useState(restore)
+ const [storageFailed,warn]=useState(false)
  const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
  const [plan,update]=useState(empty),[editing,edit]=useState(false),[place,view]=useState<Venue>()
- const [saved,save]=useState<number[]>([]),[only,showSaved]=useState(false)
- const [revision,renew]=useState(0);const [fares,change]=useState<Record<number,string>>({}),[sort,sortBy]=useState('Featured')
+ const [saved,setSaved]=useState<number[]>(initial.saved),[only,showSaved]=useState(false)
+ const [revision,renew]=useState(0);const [fares,setFares]=useState<Record<number,string>>(initial.fares),[sort,sortBy]=useState('Featured')
+ function persist(nextSaved:number[],nextFares:Record<number,string>){
+  try{
+   sessionStorage.setItem(storeKey,JSON.stringify({saved:nextSaved,fares:nextFares}))
+   warn(false)
+  }catch{warn(true)}
+ }
+ function save(ids:number[]){setSaved(ids);persist(ids,fares)}
+ function change(costs:Record<number,string>){setFares(costs);persist(saved,costs)}
  useEffect(()=>{
   let active=true
   api<Venue[]>('venues').then(v=>{if(active)setVenues(v)}).catch(()=>{if(active)fail(true)})
@@ -256,7 +310,7 @@ export default function App(){
    <p>Compare cafés and restaurants, including the cost of getting there and back.</p>
    <button className="browse" onClick={()=>{document.querySelector<HTMLButtonElement>('.area>button')?.focus({preventScroll:true});document.querySelector('main')?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})}}>Browse places <Icon name="arrow"/></button>
   </div>
-  <Spotlight key={[only,plan.area,plan.category].join('/')} places={rows.map(r=>r.v)} view={view}/>
+  <Spotlight key={[only,plan.area,plan.category].join('/')} places={rows.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
   </div>
  </header>
  <main className="wrap">
@@ -289,7 +343,8 @@ export default function App(){
      <small>District · Checked {date(v.last_checked_at)}</small></div>
     </article>)]
   })}</div>
-  <p className="hint">Estimates use half the District listing price for two. Images are illustrations. Fares and saves clear on refresh.</p>
+  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Other images are illustrations.</p>
+  <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares survive refresh in this tab.'}</p>
   </>}
  </main>
  {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/></Modal>}

@@ -44,6 +44,13 @@ The integration suite uses disposable databases. On the configured Windows setup
 
 See [deployment instructions](deploy/README.md). The web service serves the built interface and forwards selected requests to Rust over loopback. Only pilot participants should have the shared password. They can read each other's reviews. The database records submission time automatically. Avoid personal information.
 
-The map loads after an explicit request. Google receives the destination, any entered starting point and the network address. The app does not ask for GPS. Fares and saved places reset on refresh.
+The map loads after an explicit request. Google receives the destination, any entered starting point and the network address. The app does not ask for GPS. Applied fares and saved venue IDs survive refresh within the same tab using session storage. Review drafts and starting points are never saved there. Bike routes open Google Maps only on request. Other modes stay embedded.
 
 Please read [SECURITY.md](SECURITY.md) before reporting issues.
+
+## Photo credits
+
+The pilot includes two Wikimedia Commons thumbnails, served locally and cropped to fit with CSS. The images retain their respective licenses. Other listings use illustrations.
+
+- [Coffee Good Luck in Pune (2025)](https://commons.wikimedia.org/wiki/File:Coffee_Good_Luck_in_Pune_(2025).jpg) by Djknusper, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- [Vaishali Restaurant, FC Road](https://commons.wikimedia.org/wiki/File:Vaishali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).

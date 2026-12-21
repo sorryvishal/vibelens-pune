@@ -49,9 +49,9 @@ export function gateway(host,password,token,upstream='http://127.0.0.1:8787'){
     return end(r.status,await r.text())
    }
    const file=path==='/'?'/index.html':path
-   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|(cafe|food)\.svg)$/.test(file))return end(404)
+   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|(cafe|food)\.svg|(goodluck|vaishali)\.jpg)$/.test(file))return end(404)
    const asset=await readFile('dist'+file)
-   res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml'})[file.split('.').pop()])
+   res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg'})[file.split('.').pop()])
    end(200,asset)
   }catch{return end(503)}
  }
