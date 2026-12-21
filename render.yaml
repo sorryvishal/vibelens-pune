@@ -8,5 +8,3 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: PILOT_PASSWORD
-        generateValue: true

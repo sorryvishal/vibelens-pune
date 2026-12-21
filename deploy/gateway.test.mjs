@@ -5,7 +5,7 @@ import {once} from 'node:events'
 import {randomBytes} from 'node:crypto'
 import {gateway} from './gateway.mjs'
 
-test('pilot authentication, restricted paths and write protection',async t=>{
+test('public catalog, private reviews, restricted paths and write protection',async t=>{
  const start=async handler=>{
   const server=createServer(handler).listen(0,'127.0.0.1')
   t.after(()=>server.close())
@@ -13,30 +13,33 @@ test('pilot authentication, restricted paths and write protection',async t=>{
   return '127.0.0.1:'+server.address().port
  }
  const token=randomBytes(32).toString('hex')
- const password=randomBytes(24).toString('hex')
+ const calls=[]
  const upstream=await start((req,res)=>{
+  calls.push(req.url)
   assert.equal(req.headers.authorization,'Bearer '+token)
   assert.equal(req.headers.cookie,undefined)
-  res.end('[]')
+  res.end(JSON.stringify([{id:1,name:'Cafe',observations:[{note:'private'}],internal:token}]))
  })
  let handle
  const host=await start((req,res)=>handle(req,res))
- handle=gateway(host,password,token,'http://'+upstream)
+ handle=gateway(host,token,'http://'+upstream)
  const root='http://'+host
- const headers={Authorization:'Basic '+Buffer.from('pilot:'+password).toString('base64')}
- const post={method:'POST',body:'{}',headers:{...headers,'Content-Type':'application/json'}}
- for(const file of ['/goodluck.jpg','/vaishali.jpg'])assert.equal((await fetch(root+file)).status,401)
- assert.equal((await fetch(root+'/other.jpg',{headers})).status,404)
+ const list=await fetch(root+'/api/venues')
+ assert.equal(list.status,200)
+ assert.equal(list.headers.has('www-authenticate'),false)
+ assert.deepEqual(await list.json(),[{id:1,name:'Cafe'}])
+ const detail=await fetch(root+'/api/venues/1',{headers:{authorization:'Basic obsolete',cookie:'old=value'}})
+ assert.deepEqual(await detail.json(),{id:1,name:'Cafe',observations:[]})
+ for(const path of ['/api/venues/2','/api/venues/1/observations','/other.jpg','/.env','/server.mjs','/api/health']){
+  assert.equal((await fetch(root+path)).status,404)
+ }
+ for(const method of ['POST','PUT','DELETE','PATCH']){
+  const r=await fetch(root+'/api/venues/1/observations',{method})
+  assert.equal(r.status,405)
+  assert.equal(r.headers.has('www-authenticate'),false)
+ }
+ assert.deepEqual(calls,['/api/venues'])
  const health=await fetch(root+'/healthz')
  assert.equal(health.status,200)
  assert.equal(health.headers.get('permissions-policy'),'geolocation=(self), camera=(), microphone=()')
- assert.equal((await fetch(root+'/api/venues')).status,401)
- assert.equal((await fetch(root+'/',{headers:{Authorization:'Basic wrong'}})).status,401)
- assert.equal((await fetch(root+'/api/venues',{headers})).status,200)
- assert.equal((await fetch(root+'/.env',{headers})).status,404)
- const write=root+'/api/venues/1/observations'
- assert.equal((await fetch(write,post)).status,403)
- post.headers.Origin='https://'+host
- assert.equal((await fetch(write,post)).status,200)
- assert.equal((await fetch(write,{...post,body:'x'.repeat(8200)})).status,413)
 })

@@ -65,6 +65,7 @@ function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,res
   <div className="line"><button type="button" onClick={()=>apply(empty,true)}>Reset plan</button><button className="primary">Show places <Icon name="arrow"/></button></div>
  </form>
 }
+const pageReviews=new Map<number,Visit[]>()
 function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
  const [error,setError]=useState(''),[pending,setPending]=useState(false)
  async function submit(e:FormEvent<HTMLFormElement>){
@@ -72,6 +73,14 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   if(pending)return
   const data=new FormData(e.currentTarget)
   const body={actual_spend_inr:rupees(String(data.get('spend'))),note:String(data.get('note')).trim()||null}
+  if(pilot){
+   if(!body.note&&body.actual_spend_inr===null)return setError('Enter a note or amount.')
+   const now=new Date().toISOString()
+   const visit={...body,id:Date.now(),observed_at:now,created_at:now}
+   pageReviews.set(id,[visit,...(pageReviews.get(id)??[])].slice(0,20))
+   done(visit)
+   return
+  }
   setPending(true)
   try{done(await api<Visit>('venues/'+id+'/observations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}))}
   catch(err){
@@ -85,7 +94,7 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   <h3>Write a review</h3>
   <label>Venue spend per person (₹, optional)<input type="number" inputMode="numeric" min="0" max={max} name="spend"/></label>
   <label>Note (optional, up to 280 characters)<textarea name="note" maxLength={280} placeholder="What did you see? Leave out personal details."/></label>
-  <p className="hint">{pilot?'Everyone with pilot access can read this review.':'Saved on this laptop only.'}</p>
+  <p className="hint">{pilot?'Only visible on this page. Refreshing clears your review.':'Saved on this laptop only.'}</p>
   {error&&<p role="alert">{error}</p>}
   <button className="primary" disabled={pending}>{pending?'Saving…':'Save review'}</button>
  </form>
@@ -94,7 +103,7 @@ function Place({venue,origin}:{venue:Venue,origin?:Point}){
  const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
  const [writing,write]=useState(false),[saved,confirm]=useState(false)
  useEffect(()=>{let active=true
- api<Detail>('venues/'+venue.id).then(v=>{if(active)set(v)}).catch(()=>{if(active)fail(true)})
+ api<Detail>('venues/'+venue.id).then(v=>{if(active)set(pilot?{...v,observations:pageReviews.get(venue.id)??[]}:v)}).catch(()=>{if(active)fail(true)})
  return ()=>{active=false}
  },[venue.id,retry])
  return <><h2 id="title">{venue.name}</h2>
@@ -107,8 +116,8 @@ function Place({venue,origin}:{venue:Venue,origin?:Point}){
  <small>Half the listed cost for two. Actual spending varies.</small>
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
  <MapPanel origin={origin} venue={data}/>
- <h3>Recent reviews</h3>
- {saved&&<p role="status">{pilot?'Review shared with the pilot group.':'Review saved locally.'}</p>}
+ <h3>{pilot?'Your reviews on this page':'Recent reviews'}</h3>
+ {saved&&<p role="status">{pilot?'Private review added. It clears on refresh.':'Review saved locally.'}</p>}
  {writing?<VisitForm id={venue.id} done={visit=>{
   set({...data,observations:[visit,...data.observations].sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at)||b.id-a.id).slice(0,20)})
   write(false);confirm(true)

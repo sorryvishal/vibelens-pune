@@ -1,52 +1,49 @@
-import {timingSafeEqual} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 
-export function gateway(host,password,token,upstream='http://127.0.0.1:8787'){
- if(!password || password.length<24 || !token)throw Error('Missing pilot credentials')
- const expected=Buffer.from('Basic '+Buffer.from('pilot:'+password).toString('base64'))
- let writes=[]
+// Never forward arbitrary upstream fields or fetch private pilot reviews.
+function listing({id,name,area,category,address,avg_spend_inr,nearest_bus_stop,source,last_checked_at}){
+ return {id,name,area,category,address,avg_spend_inr,nearest_bus_stop,source,last_checked_at}
+}
+
+export function gateway(host,token,upstream='http://127.0.0.1:8787'){
+ if(!host||!token)throw Error('Missing service configuration')
+ let catalog,expires=0,pending
+ async function read(path){
+  return fetch(upstream+path,{headers:{authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(8000)})
+ }
+ async function venues(){
+  if(catalog&&Date.now()<expires)return catalog
+  if(!pending)pending=read('/api/venues').then(async response=>{
+   if(!response.ok)throw Error('Catalog unavailable')
+   catalog=(await response.json()).map(listing)
+   expires=Date.now()+60000
+   return catalog
+  }).finally(()=>{pending=undefined})
+  return pending
+ }
  return async(req,res)=>{
-  const end=(status,body='')=>{res.statusCode=status;res.end(body)}
+  const end=(status,body='')=>{res.statusCode=status;res.end(req.method==='HEAD'?'':body)}
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Permissions-Policy','geolocation=(self), camera=(), microphone=()')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
   try{
+   if(!['GET','HEAD'].includes(req.method)){
+    res.setHeader('Allow','GET, HEAD')
+    return end(405)
+   }
    const path=req.url
-   const post=req.method==='POST'
-   const headers=req.headers
-   if(req.method==='GET'&&path==='/healthz'){
-    const r=await fetch(upstream+'/api/health',{headers:{authorization:'Bearer '+token},signal:AbortSignal.timeout(4000)})
-    return end(r.ok?200:503)
-   }
-   if(headers.host!==host)return end(403)
-   const auth=Buffer.from(headers.authorization||'')
-   if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){
-    res.setHeader('WWW-Authenticate','Basic realm="VibeLens pilot"')
-    return end(401)
-   }
-   if(post){
-    if(headers.origin!=='https://'+host||!/^application\/json(;|$)/i.test(headers['content-type']||''))return end(403)
-    if(!/^\/api\/venues\/\d+\/observations$/.test(path))return end(404)
-    writes=writes.filter(t=>t>Date.now()-60000)
-    if(writes.length>=30)return end(429)
-    writes.push(Date.now())
-   }else if(req.method!=='GET')return end(405)
+   if(path==='/healthz')return end((await read('/api/health')).ok?200:503)
+   if(req.headers.host!==host)return end(403)
    if(path.startsWith('/api/')){
-    if(!post&&!/^\/api\/venues(\/\d+)?$/.test(path))return end(404)
-    let size=0
-    const chunks=[]
-    if(post)for await(const chunk of req){
-     size+=chunk.length
-     if(size>8192)return end(413)
-     chunks.push(chunk)
-    }
-    const r=await fetch(upstream+path,{method:req.method,redirect:'error',signal:AbortSignal.timeout(8000),
-     headers:{authorization:'Bearer '+token,'content-type':'application/json'},
-     body:post?Buffer.concat(chunks):undefined})
+    const match=/^\/api\/venues(?:\/([1-9]\d*))?$/.exec(path)
+    if(!match)return end(404)
+    const rows=await venues()
+    const item=match[1]?rows.find(v=>String(v.id)===match[1]):null
+    if(match[1]&&!item)return end(404)
     res.setHeader('Content-Type','application/json')
-    return end(r.status,await r.text())
+    return end(200,JSON.stringify(item?{...item,observations:[]}:rows))
    }
    const file=path==='/'?'/index.html':path
    if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|(cafe|food)\.svg|(goodluck|vaishali)\.jpg)$/.test(file))return end(404)

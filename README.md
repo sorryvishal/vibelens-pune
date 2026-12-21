@@ -42,7 +42,7 @@ The integration suite uses disposable databases. On the configured Windows setup
 
 ## Pilot
 
-See [deployment instructions](deploy/README.md). The web service serves the built interface and forwards selected requests to Rust over loopback. Only pilot participants should have the shared password. They can read each other's reviews. The database records submission time automatically. Avoid personal information.
+The hosted site is public. Anyone can read the venue catalog. The gateway blocks writes and never requests private observations. Hosted reviews stay in page memory until refresh. The Rust API uses an internal credential and listens only on loopback. Keep database credentials in Render environment settings.
 
 Location is optional. The browser requests one reading on load. Distances are straight-line estimates from the District listing coordinates, sorted within each budget group. The pilot only ranks nearby venues within 15 km of the closest listing and rejects readings with uncertainty above 5 km. City names indicate the nearest listed Indian town within 25 km, not administrative boundaries. The offline city index uses names and rounded coordinates from [GeoNames cities15000](https://download.geonames.org/export/dump/), filtered to India excluding PPLX, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
