@@ -12,9 +12,14 @@ import './mint.css'
 import './depth.css'
 import './upgrade.css'
 import './sections.css'
+import './mobile.css'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
+ home:'M3 10L12 3l9 7v11h-6v-7H9v7H3Z',
+ search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
+ friends:'M15 21v-2q0-4-6-4t-7 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3q6 4 0 8M18 15q4 1 4 6',
+ compare:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
  pin:'M12 22Q3 14 4 9a8 8 0 1 1 16 0q1 5-8 13M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  heart:'M12 21 3 12C-2 5 7 0 12 6c5-6 14-1 9 6Z',
  tune:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -96,7 +101,7 @@ function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,res
   {options('area','Where in Pune?')}{options('category','What kind of place?')}
   <label>Budget per person (₹){amountInput(p.budget,budget=>set({...p,budget}),'Any budget')}</label>
   <div className="options">{[100,300,500,800].map(n=><button key={n} type="button" aria-pressed={Number(p.budget)===n} onClick={()=>set({...p,budget:String(n)})}>{money(n)}</button>)}</div>
-  <p className="hint">Enter your return fare on each venue card. Reset clears every fare and filter.</p>
+  <p className="hint">Enter your return fare for each place in Compare. Reset clears every fare and filter.</p>
   <div className="line"><button type="button" onClick={()=>apply(empty,true)}>Reset plan</button><button className="primary">Show places <Icon name="arrow"/></button></div>
  </form>
 }
@@ -135,7 +140,7 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   <button className="primary" disabled={pending}>{pending?'Saving…':pilot?'Save private note':'Save review'}</button>
  </form>
 }
-function Place({venue,origin,now}:{venue:Venue,origin?:Point,now:number}){
+function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number,children?:ReactNode}){
  const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
  const [writing,write]=useState(false),[saved,confirm]=useState(false)
  useEffect(()=>{let active=true
@@ -151,6 +156,7 @@ function Place({venue,origin,now}:{venue:Venue,origin?:Point,now:number}){
  {data.source?.startsWith('https://www.district.in/dining/pune/')&&<a className="galleryLink" href={data.source} target="_blank" rel="noopener noreferrer">View venue photos on District ↗</a>}
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
  <small>{data.category==='movie'?'Ticket prices vary by screening.':'Half the listed cost for two. Actual spending varies.'}</small>
+ {children}
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
  <MapPanel origin={origin} venue={data}/>
  <CheckIn id={data.id} now={now}/>
@@ -239,11 +245,11 @@ function MotionControl(){
   setEnabled(!enabled)
  }}><span aria-hidden="true"/>3D motion {enabled?'on':'off'}</button>
 }
-function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
+function Spotlight({places,view,compact=false}:{places:Venue[],view:(place:Venue)=>void,compact?:boolean}){
  const [position,move]=useState(0)
  const start=useRef<number|null>(null)
  const swiped=useRef(false)
- const [playing,play]=useState(true)
+ const [playing,play]=useState(()=>!compact||!motionOff())
  const count=places.length
  useEffect(()=>{
   if(!playing||count<2)return
@@ -259,7 +265,7 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
  return <section className="spotlight" aria-label="Featured places" aria-roledescription="carousel" onKeyDown={e=>{
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
  }}>
-  <div className="stage" onPointerMove={tilt} onPointerLeave={resetTilt}
+  <div className="stage" onPointerMove={compact?undefined:tilt} onPointerLeave={compact?undefined:resetTilt}
     onPointerDown={e=>{start.current=e.clientX;swiped.current=false}}
     onPointerCancel={()=>{start.current=null}}
     onPointerUp={e=>{
@@ -269,25 +275,29 @@ function Spotlight({places,view}:{places:Venue[],view:(place:Venue)=>void}){
      start.current=null
     }}>
    <div className="stack">
-    {[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
+    {!compact&&[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
     <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current){view(current)}}}>
      <img key={current.id} src={photo(current)} alt="" draggable={false}/>
-     <span className="caption" aria-live={playing?'off':'polite'}><span><small>{current.area} · {photos[current.name]?"Photo":"Illustration"}</small>{current.name}</span><Icon name="arrow"/></span>
+     {compact?<span className="mobileCaption" aria-live={playing?'off':'polite'}>
+      <small>Featured {categories[current.category]}{!photos[current.name]&&' · Illustration'}</small>
+      <b>{current.name}</b><span><Icon name="pin"/>{current.area}{current.avg_spend_inr!=null?' · '+money(current.avg_spend_inr)+' / person':''}</span>
+      <span>{current.avg_spend_inr==null?'Price unknown':'Travel extra'}</span><Icon name="arrow"/>
+     </span>:<span className="caption" aria-live={playing?'off':'polite'}><span><small>{current.area} · {photos[current.name]?"Photo":"Illustration"}</small>{current.name}</span><Icon name="arrow"/></span>}
     </button>
    </div>
   </div>
   {count>1&&<>
-   <div className="progressRail">
+   {!compact&&<div className="progressRail">
     {places.map((v,i)=><button key={v.id} aria-label={'Show '+v.name} aria-current={index===i?'true':undefined}
      onClick={()=>{move(i)}}/>)}
-   </div>
+   </div>}
    <div className="slides">
     <button aria-label="Previous photo" onClick={()=>next(-1)}><Icon name="arrow"/></button>
-    <span>{String(index+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>
+    {compact?<span className="dots" aria-label={`Slide ${index+1} of ${count}`}>{places.map((v,i)=><i key={v.id} className={i===index?'current':''}/>)}</span>:<span>{String(index+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>}
     <button aria-label="Next photo" onClick={()=>next(1)}><Icon name="arrow"/></button>
     <button className="player" aria-label={playing?'Pause slideshow':'Play slideshow'} onClick={()=>play(!playing)}>
      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={playing?'M4 3h4v14H4zm8 0h4v14h-4z':'M5 2l13 8-13 8z'}/></svg>
-     {playing?'Pause':'Play'}
+     {!compact&&(playing?'Pause':'Play')}
     </button>
    </div></>}
  </section>
@@ -321,6 +331,16 @@ function restore(){
 }
 
 export default function App(){
+ const [mobile,setMobile]=useState(()=>matchMedia('(max-width:760px)').matches)
+ const [query,search]=useState('')
+ const [expanded,expand]=useState(false)
+ const [choosing,choose]=useState(false)
+ useEffect(()=>{
+  const media=matchMedia('(max-width:760px)')
+  function resize(){setMobile(media.matches);search('');choose(false)}
+  media.addEventListener('change',resize)
+  return ()=>media.removeEventListener('change',resize)
+ },[])
  const {near,status,detect,disable}=useNearby()
  const distances=near?.inRange?near.distances:undefined
  const [initial]=useState(restore)
@@ -376,9 +396,71 @@ export default function App(){
  }).filter(c=>c.items.length)
  function apply(p:Plan,reset=false){
   update(p);edit(false)
+  search('');expand(false)
   if(reset){select([]);renew(revision+1);change({});showSaved(false);sortBy('Featured')}
  }
+ const normalize=(s:string)=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+ const term=normalize(query)
+ const matches=rows.filter(({v})=>normalize(v.name+' '+v.area).includes(term))
+ const featured=matches.filter(r=>r.status!=='over').map(r=>r.v)
+ if(!distances&&sort==='Featured')featured.sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))
+ const preview=!expanded&&!query&&!only&&!plan.category&&!choosing&&limit===null&&sort==='Featured'
+ const ordered=matches.slice()
+ if(sort==='Featured'&&!distances)ordered.sort((a,b)=>
+  priority.indexOf(a.status)-priority.indexOf(b.status)||
+  (preview?Number(a.v.id===featured[0]?.id)-Number(b.v.id===featured[0]?.id):0)||
+  Number(!!photos[b.v.name])-Number(!!photos[a.v.name])||
+  (a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
+ function togglePick(id:number){
+  select(selected.includes(id)?selected.filter(x=>x!==id):[...selected,id])
+ }
+ function openTab(saves:boolean){
+  showSaved(saves);search('');expand(false);choose(false);update({...plan,area:'',category:''})
+  window.scrollTo(0,0)
+ }
+ const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
  return <>
+ {mobile?<main className="mobileHome">
+  <div className="mTop"><div className="mBrand"><img src="/pin.svg" alt=""/>VibeLens</div>
+   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>{update({...plan,area});search('')}}>
+    <Icon name="pin"/>{plan.area||'Pune city'}</Dropdown></div>
+  <h1>{only?'Saved places':choosing?'Choose two places':'Where to today?'}</h1>
+  <div className="mSearch"><label><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
+   <button className="mFilter" aria-label="Edit plan and settings" onClick={()=>edit(true)}><Icon name="tune"/></button></div>
+  <div className="mTabs" role="group" aria-label="Category">
+   {[{key:'',label:'All'},...collections.filter(c=>all.some(v=>v.category===c.key))].map(c=>
+    <button key={c.key} aria-pressed={plan.category===c.key} onClick={()=>{update({...plan,category:c.key});expand(false)}}>{c.label}</button>)}
+  </div>
+  {limit!==null&&<button className="mBudget" onClick={()=>edit(true)}>Budget {money(limit)} per person · Edit</button>}
+  {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
+   {!only&&!expanded&&!choosing&&!query&&<Spotlight key={featured.map(v=>v.id).join()} places={featured.slice(0,3)} compact view={view}/>}
+   <div className="mHeading"><h2>{choosing?'Compare '+picked.length+' of 2':only?'Saved ('+matches.length+')':query?'Search results':collections.find(c=>c.key===plan.category)?.label||'Places to compare'}</h2>
+    {preview&&ordered.length>2?<button onClick={()=>expand(true)}>See all ›</button>:<Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(s=>[s,s==='Featured'&&distances?'Nearest':s])} pick={sortBy}>Sort</Dropdown>}</div>
+   {selected.length>0&&<div className="mPicks">{picked.map(v=><button key={v.id} aria-label={'Remove '+v.name} onClick={()=>togglePick(v.id)}>{v.name} ×</button>)}
+    {picked.length===2&&<button className="primary" onClick={()=>compare(true)}>Compare both</button>}</div>}
+   {!featured.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!matches.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>{apply(empty);showSaved(false);choose(false)}}>Reset plan ↗</button></div>}
+   <div className="mList">
+   {(preview?ordered.slice(0,2):ordered).map(({v,total,status})=>
+    <article key={v.id} data-venue={v.id}>
+     <button className="mOpen" onClick={()=>view(v)}>
+      <img src={photo(v)} alt={photos[v.name]?'':'Illustration'}/>
+      <span><b>{v.name}</b><small>{v.area} · {categories[v.category]}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''}</small>
+       <span className="mPrice">{total!==null?money(total)+' total / person':v.avg_spend_inr==null?'Price unknown':<>{money(v.avg_spend_inr)} / person <small>+ travel</small></>}</span>
+       {limit!==null&&<small className={'budgetState '+status}>{groups[status]}</small>}</span>
+     </button>
+     <button className="mPick" aria-label={(selected.includes(v.id)?'Remove from comparison ':'Compare ')+v.name} aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>togglePick(v.id)}>{selected.includes(v.id)?'✓':'+'}</button>
+    </article>)}
+   </div>
+   {preview&&<button className="mInvite" onClick={()=>invite(true)}><Icon name="friends"/>Plan with friends <span>›</span></button>}
+   {(!preview||storageFailed)&&<p className="hint">{storageFailed?'Storage unavailable. Changes may be lost on refresh.':'Estimates per person. Open a place for fares, hours, sources and image credits.'}</p>}
+  </>}
+  <nav className="mNav" aria-label="Mobile navigation">
+   <button aria-current={!only&&!choosing?'page':undefined} onClick={()=>openTab(false)}><Icon name="home"/>Home</button>
+   <button aria-current={choosing?'page':undefined} onClick={()=>{if(picked.length===2)compare(true);else{choose(true);showSaved(false);search('');window.scrollTo(0,0)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
+   <button aria-current={only?'page':undefined} onClick={()=>openTab(true)}><Icon name="heart"/>Saved</button>
+   <button onClick={()=>invite(true)}><Icon name="friends"/>Friends</button>
+  </nav>
+ </main>:<>
  <header>
   <nav className="wrap"><strong><svg width="33" height="37" viewBox="0 0 40 44" aria-hidden="true"><path fill="#9ef4cf" d="M20 43C17 39 1 29 1 19a19 19 0 1 1 38 0c0 10-16 20-19 24"/><path stroke="#073831" strokeWidth="3" strokeLinecap="round" fill="none" d="M14 13v3m12-3v3M12 22q8 11 16 0"/></svg>VibeLens</strong>
   <div className="dock"><button aria-pressed={!only} onClick={()=>showSaved(false)}>Plan</button><button aria-pressed={only} onClick={()=>showSaved(true)}><Icon name="heart"/> Saved {saved.length||''}</button></div>
@@ -442,6 +524,7 @@ export default function App(){
   </>}
  </main>
  {picked.length>0&&<div className="compareBar"><button onClick={()=>select([])}>Clear</button><button className="primary" disabled={picked.length!==2} onClick={()=>compare(true)}>Compare ({picked.length}/2)</button></div>}
+ </>}
  {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} venues={all} code={code} enter={room}/></Modal>}
  {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
  <div className="duo">{totals.map(({v,total,status})=><section key={v.id}>
@@ -453,7 +536,22 @@ export default function App(){
  </section>)}</div>
  <Copy text={summaryText} label="Copy WhatsApp summary"/><small>Use Apply after editing a fare. The summary includes your estimated totals. Fares stay off the link.</small>
  </Modal>}
- {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/></Modal>}
- {place&&<Modal close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}/></Modal>}
+ {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/>
+  {mobile&&<div className="mSettings">
+   <p role="status">{status}</p>
+   {near?<button onClick={disable}>Turn off location</button>:<button onClick={detect}>Locate me</button>}
+   <button onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
+   <MotionControl/><Copy label="Copy plan link" text={location.origin+link}/>
+   <button onClick={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}>Clear saved places &amp; fares</button>
+  </div>}
+ </Modal>}
+ {place&&<Modal close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}>
+  {mobile&&cost&&<div className="mDetail">
+   <Fare value={fares[place.id]??''} onApply={s=>change({...fares,[place.id]:s})}/>
+   <p>Total / person <b>{money(cost.total)}</b> · {groups[cost.status]}</p>
+   <button aria-pressed={saved.includes(place.id)} onClick={()=>save(saved.includes(place.id)?saved.filter(id=>id!==place.id):[...saved,place.id])}><Icon name="heart"/>{saved.includes(place.id)?'Saved':'Save place'}</button>
+   <button disabled={!selected.includes(place.id)&&selected.length===2} onClick={()=>togglePick(place.id)}>{selected.includes(place.id)?'Remove from comparison':'+ Compare'}</button>
+  </div>}
+ </Place></Modal>}
  </>
 }
