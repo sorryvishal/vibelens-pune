@@ -83,4 +83,11 @@
   .mobileHome:has(.mTabs button:not(:first-child)[aria-pressed=true]) :is(.spotlight,h1){display:none}
   .mTop{margin-bottom:8px}
  }
+ @media(max-height:610px){
+  .mobileHome h1{display:none}
+  .mobileHome .stage{height:150px}
+  .mobileCaption{padding-top:10px}
+  .mobileCaption b{font-size:19px}
+  .mHeading{margin:3px 0}
+ }
 }

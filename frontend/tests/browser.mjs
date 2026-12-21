@@ -114,6 +114,9 @@ for(const w of [320,360,390,490,587,760,761,768,1024,1440]){
 }
 await width(390,844)
 await shot('Phone')
+await width(360,568);await fits()
+assert(await js('document.querySelector(".mList article").getBoundingClientRect().bottom<=document.querySelector(".mNav").getBoundingClientRect().top'))
+await width(390,844)
 await fill('.mSearch input','zzzz');await expectText('No places match')
 await fill('.mSearch input','roopali');await tap('.mOpen');await expectText('Save place')
 await tap('.mDetail>button');await tap('.close');await delay(250)
