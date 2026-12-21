@@ -30,13 +30,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let listener = TcpListener::bind(("127.0.0.1", port)).await?;
     let pool = PgPoolOptions::new()
         .max_connections(5)
-        .acquire_timeout(Duration::from_secs(3))
+        .acquire_timeout(Duration::from_secs(if cloud { 30 } else { 3 }))
         .connect_with(options)
-        .await?;
+        .await.map_err(|err| {
+            let reason = match err {
+                sqlx::Error::PoolTimedOut => "timeout",
+                sqlx::Error::Tls(_) => "TLS verification failure",
+                sqlx::Error::Database(_) => "database rejected connection",
+                sqlx::Error::Io(_) => "network error",
+                _ => "connection failed",
+            };
+            format!("PostgreSQL startup: {reason}")
+        })?;
     let migrations = Path::new(if cloud { "." } else { env!("CARGO_MANIFEST_DIR") }).join("migrations");
-    sqlx::migrate::Migrator::new(migrations).await?.run(&pool).await?;
+    sqlx::migrate::Migrator::new(migrations).await
+        .map_err(|_| "Unable to load migrations")?
+        .run(&pool).await.map_err(|_| "PostgreSQL migration failed")?;
     if cloud {
-        sqlx::raw_sql(include_str!("../seeds/pune.sql")).execute(&pool).await?;
+        sqlx::raw_sql(include_str!("../seeds/pune.sql")).execute(&pool).await
+            .map_err(|_| "Venue seed failed")?;
     }
     println!("VibeLens ready at http://{}", listener.local_addr()?);
     axum::serve(listener, routes::router(pool, token)).await?;

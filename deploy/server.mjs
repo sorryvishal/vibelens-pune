@@ -9,8 +9,9 @@ const token=randomBytes(32).toString('hex')
 const handle=gateway(RENDER_EXTERNAL_HOSTNAME,PILOT_PASSWORD,token)
 const child=spawn('./vibelens-api',[],{
  env:{DATABASE_URL,VIBELENS_HOSTED:'1',VIBELENS_PROXY_TOKEN:token},
- stdio:['ignore','ignore','ignore']
+ stdio:['ignore','inherit','inherit']
 })
+child.once('error',()=>{console.error('API launch failed');process.exit(1)})
 child.once('exit',()=>{console.error('API stopped. Check database settings and migrations.');process.exit(1)})
 process.once('SIGTERM',()=>child.kill())
 createServer(handle).listen(Number(PORT),'0.0.0.0')
