@@ -1,0 +1,36 @@
+name: Publish VibeLens Android 1.1.0
+on:
+  push:
+    branches: [codex/release-android-1.1.0]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'sorryvishal/vibelens-pune' && github.actor == 'sorryvishal'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify signed file and publish against the tested source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          echo '02a14c7f6fc73689c356983d1696079560108d59d729977221f46a48738149b9  android/VibeLens-1.1.0.apk' | sha256sum -c -
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Download **VibeLens-1.1.0.apk** below. Install it over 1.0.1 to keep saved places.
+
+          This Android app opens the live Pune guide in Android System WebView. It requires Android 8.0 or newer, an up-to-date WebView and an internet connection. No account is required. Approximate location is optional.
+
+          ### Changes
+          - New Mint homepage with search, category filters and a swipeable slideshow.
+          - Compact venue rows and bottom navigation for Home, Compare, Saved and Friends.
+          - Open a place or Compare to edit the round-trip fare.
+
+          Tested on an Android 15 emulator, including an upgrade from version 1.0.1. Physical devices have not been tested.
+
+          SHA-256 `02a14c7f6fc73689c356983d1696079560108d59d729977221f46a48738149b9`
+          NOTES
+          gh release create v1.1.0 android/VibeLens-1.1.0.apk --target ef7747e7186dd61b1218cade395dfe1587d0b8a0 --title "VibeLens Pune for Android 1.1.0" --notes-file "$RUNNER_TEMP/notes.md"
