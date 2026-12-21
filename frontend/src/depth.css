@@ -121,3 +121,4 @@ header button:focus-visible{outline-color:#d2ffb9}
  :root:not([data-motion=off]) .postcard img{animation:swapCard .62s var(--curve)}
  @keyframes swapCard{from{transform:translateX(40%) rotate(5deg);opacity:.1}to{transform:translateX(0);opacity:1}}
 }
+.bar .dropdown:has(>button[aria-expanded=true]){z-index:6}
