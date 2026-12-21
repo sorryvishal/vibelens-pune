@@ -36,7 +36,7 @@ header:has(.intro):not(:has(.spotlight)) .intro{width:100%}
 }
 :root[data-theme=dark]{color-scheme:dark;background:#081c18;color:#eef5f1;--green:#aaf6d5;--ink:#eef5f1}
 [data-theme=dark] :is(.bar,.pop,article,.body,dialog,.sheet,.nearby,.compareBar,.notice,.extras button,.pick,.sort>button,.options button,.vote button,.close,input,textarea,select,.report,.costs){background:#0f2924;color:#eef5f1;border-color:#36584c}
-[data-theme=dark] :is(small,.hint,.nearby b,.costs label,.body h4,.grid h3,.sheet summary,.sheet small a,.bar button,.sort button,.sheet label,.sheet p,.sheet button){color:#d8ede5}
+[data-theme=dark] :is(small,.hint,.nearby b,.costs label,.body h4,.sheet summary,.sheet small a,.bar button,.sort button,.sheet label,.sheet p,.sheet button){color:#d8ede5}
 [data-theme=dark] :is(button.primary,button.browse,.pick[aria-pressed=true],.options button[aria-pressed=true],.vote button[aria-pressed=true],.dropdown button[aria-expanded=true],.pop button:hover,.extras button:hover,.view,.originToggle,.galleryLink,.open,.duo .fits){background:#aaf6d5;color:#082e28}
 [data-theme=dark] :is(.closed,.duo .over){background:#3f1515;color:#fca5a5}
 [data-theme=dark] input::placeholder{color:#b7cec6}

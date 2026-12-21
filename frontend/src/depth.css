@@ -7,7 +7,7 @@ header nav{border-bottom:1px solid #ffffff24}
 .intro{width:46%}
 .eyebrow{text-transform:uppercase;color:var(--mint)}
 .intro h1{font-size:clamp(55px,6vw,88px);line-height:.98}
-.intro p{max-width:390px;margin:16px 0 20px;color:#def1e9;font-size:17px}
+
 .browse,.browse:hover{background:var(--mint);color:var(--ink);padding:13px 22px;gap:20px}
 .browse svg{rotate:90deg;transition:translate .2s}
 .browse:hover svg{translate:0 3px}
@@ -32,8 +32,7 @@ main.wrap{scroll-margin-top:16px}
 .bar .dropdown+.dropdown{border-left:1px solid #dce7de;padding-left:4px}
 .heading{margin-top:36px}
 .grid{gap:22px}
-.grid h3{display:flex;align-items:center;gap:8px}
-.grid h3:after{content:'';height:1px;flex:1;background:#d9e1d8;margin-left:8px}
+
 article{background:white;box-shadow:0 6px 24px #1034290a}
 .cover{perspective:850px}
 .cover button:first-child{position:relative;transition:transform .28s var(--curve);transform-origin:bottom}
@@ -51,7 +50,7 @@ header button:focus-visible{outline-color:#d2ffb9}
 @media(max-width:1000px){
  .spotlight{width:53%}
  .stage{aspect-ratio:1.4}
- .intro p{font-size:15px}
+
  .caption{padding:48px 12px 12px}
 }
 @media(max-width:760px){
@@ -59,7 +58,7 @@ header button:focus-visible{outline-color:#d2ffb9}
  .lead{padding:16px 4px 85px}
  .intro,.spotlight{width:100%}
  .intro h1{font-size:clamp(32px,9vw,50px);margin:8px 0 0}
- .intro br,.browse,.intro p{display:none}
+ .intro br,.browse{display:none}
  .intro em:before{content:' '}
  .spotlight{margin:auto;max-width:440px;padding:24px 7% 0 3%}
  .stage{aspect-ratio:2.08}
@@ -81,7 +80,6 @@ header button:focus-visible{outline-color:#d2ffb9}
 .motion[aria-pressed=true] span:before{background:var(--ink);translate:10px}
 .motion:hover{color:white;background:#16584c}
 @media(max-width:370px){.motion{font-size:11px;gap:4px}strong{font-size:19px}}
-
 
 :root[data-motion=off] *,:root[data-motion=off] *::after,:root[data-motion=off] *::before,:root[data-motion=off] dialog::backdrop,:root[data-motion=off] details::details-content{animation:none!important;transition:none!important}
 :root[data-motion=off] .stack,:root[data-motion=off] .cover button:first-child,:root[data-motion=off] .cover img,:root[data-motion=off] button:active{transform:none!important}
