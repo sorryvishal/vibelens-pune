@@ -1,12 +1,12 @@
 # VibeLens Pune
 
-A mobile-friendly outing planner for Pune. Pick an area, category and per-person budget. Compare venue estimates, enter a round-trip fare, explore a route and write a review.
+A mobile-friendly outing planner for Pune. Pick an area, category and per-person budget. Compare venue estimates, enter a round-trip fare, check weekly hours, compare two places and plan with friends.
 
 Vibe-coded by [@sorryvishal](https://github.com/sorryvishal) with **OpenAI Codex**. I shaped the features and design, and used Codex to write, debug and test the code.
 
 ## What the numbers mean
 
-An empty fare means unknown. Enter zero only for free travel. Venue estimates use half the listed price for two and are not minimum orders. The 12 listings in the seed are a dated snapshot. Each record has its own source and check date. Illustrations do not depict actual interiors.
+An empty fare means unknown. Enter zero only for free travel. Venue estimates use half the listed price for two and are not minimum orders. The 12 dining listings and three cinemas are dated snapshots. Cinema prices remain unknown. Check the linked BookMyShow page for current screenings. Each record has its own source and check date. Illustrations do not depict actual interiors.
 
 ## Repository
 
@@ -42,11 +42,11 @@ The integration suite uses disposable databases. On the configured Windows setup
 
 ## Pilot
 
-The hosted site is public. Anyone can read the venue catalog. The gateway blocks writes and never requests private observations. Hosted reviews stay in page memory until refresh. The Rust API uses an internal credential and listens only on loopback. Keep database credentials in Render environment settings.
+The hosted site is public. Anyone can read the venue catalog. The gateway blocks private observation access. Only structured check-ins and group planning have public write routes. Hosted reviews stay in page memory until refresh. The Rust API uses an internal credential and listens only on loopback. Keep database credentials in Render environment settings.
 
-Location is optional. The browser requests one reading on load. Distances are straight-line estimates from the District listing coordinates, sorted within each budget group. The pilot only ranks nearby venues within 15 km of the closest listing and rejects readings with uncertainty above 5 km. City names indicate the nearest listed Indian town within 25 km, not administrative boundaries. The offline city index uses names and rounded coordinates from [GeoNames cities15000](https://download.geonames.org/export/dump/), filtered to India excluding PPLX, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Location is optional. Locate me requests one reading on demand. Distances are straight-line estimates from the District listing coordinates, sorted within each budget group. The pilot only ranks nearby venues within 15 km of the closest listing and rejects readings with uncertainty above 5 km. City names indicate the nearest listed Indian town within 25 km, not administrative boundaries. The offline city index uses names and rounded coordinates from [GeoNames cities15000](https://download.geonames.org/export/dump/), filtered to India excluding PPLX, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Only an explicit map or route action contacts Google. Google receives the destination, network address and, for routes, the selected start (device coordinates rounded to four decimals or a typed override). Bike routes open Google Maps separately. Applied fares and saved venue IDs survive refresh within the same tab using session storage. Review drafts and starting points are never saved there.
+Only an explicit map or route action contacts Google. Google receives the destination, network address and, for routes, the selected start (device coordinates rounded to four decimals or a typed override). Bike routes open Google Maps separately. Applied fares and saved venue IDs survive refresh in local storage until cleared. Review drafts and starting points are never saved there.
 
 Please read [SECURITY.md](SECURITY.md) before reporting issues.
 
@@ -56,3 +56,10 @@ The pilot includes two Wikimedia Commons thumbnails, served locally and cropped 
 
 - [Coffee Good Luck in Pune (2025)](https://commons.wikimedia.org/wiki/File:Coffee_Good_Luck_in_Pune_(2025).jpg) by Djknusper, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Vaishali Restaurant, FC Road](https://commons.wikimedia.org/wiki/File:Vaishali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## Planning and privacy
+
+- Use **Copy plan link** for filters and comparison IDs. The URL can contain your budget. **Copy WhatsApp summary** also includes estimated totals. Neither action sends a message. Clear saved places and fares on shared devices.
+- Weekly schedules come from the linked District listings. Hours are evaluated in Pune time and may change on holidays. An absent schedule stays unknown.
+- Check-ins are public only after consent. They include seating, optional conversation and outdoor conditions, optional spend and submission time. Historical pilot observations and private notes never enter the public feed. The latest 100 reports from the last 30 days can be read. The display groups by local day type and time, prefers reports under two hours old and marks disagreements unknown. Three consistent older reports can yield a typical label. This is a pilot heuristic.
+- **Plan with friends** creates an unlisted link. Anyone with it can read and join. Use nicknames only. The room uses a shared spending ceiling and common area and category filters. Atmosphere is a preference, never a guaranteed match. One vote per browser member key, up to 20 members. Access ends after 48 hours. Cleanup runs at startup and hourly while the service runs.

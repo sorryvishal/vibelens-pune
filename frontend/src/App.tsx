@@ -4,9 +4,13 @@ import {ApiError, api, date, money, photo, photos, type Venue, type Detail, type
 import {estimate, rupees} from './budget'
 import {useNearby} from './useNearby'
 import type {Point} from './nearby'
+import {Friends} from './Friends'
+import {CheckIn,Schedule,Hours,Copy} from './Community'
+import {amount,initialPlan,max,planURL} from './outing'
 import MapPanel from './MapPanel'
 import './mint.css'
 import './depth.css'
+import './upgrade.css'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
@@ -41,11 +45,11 @@ function Modal({close,children}:{close:()=>void,children:ReactNode}){
   <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}>×</button>{children}</div>
  </dialog>
 }
-const max=2147483647
+
 function amountInput(value:string,change:(s:string)=>void,placeholder:string){
  return <input inputMode="numeric" type="text" placeholder={placeholder} value={value} onChange={e=>{
   const s=e.target.value
-  if(/^\d*$/.test(s)&&Number(s)<=max)change(s)
+  if(amount(s))change(s)
  }}/>
 }
 type Plan={area:string,category:string,budget:string}
@@ -54,7 +58,7 @@ const categories:Record<string,string>={cafe:'Café',food:'Food',movie:'Cinema',
 function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,reset?:boolean)=>void}){
  const [p,set]=useState(current)
  const options=(key:'area'|'category',label:string)=><fieldset><legend>{label}</legend><div className="options">
- {(key==='area'?['','Deccan']:['',...new Set(all.map(v=>v[key]).sort())]).map(value=><button type="button" key={value} aria-pressed={p[key]===value} onClick={()=>set({...p,[key]:value})}>{value?(key==='area'?value:categories[value]):key==='area'?'Pune city':'All'}</button>)}
+ {['',...new Set(all.map(v=>v[key]).sort())].map(value=><button type="button" key={value} aria-pressed={p[key]===value} onClick={()=>set({...p,[key]:value})}>{value?(key==='area'?value:categories[value]):key==='area'?'Pune city':'All'}</button>)}
  </div></fieldset>
  return <form onSubmit={e=>{e.preventDefault();apply(p)}}>
   <h2 id="title">Plan your outing</h2>
@@ -72,6 +76,7 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   e.preventDefault()
   if(pending)return
   const data=new FormData(e.currentTarget)
+  if(!amount(String(data.get('spend'))))return setError('Enter a nonnegative whole amount.')
   const body={actual_spend_inr:rupees(String(data.get('spend'))),note:String(data.get('note')).trim()||null}
   if(pilot){
    if(!body.note&&body.actual_spend_inr===null)return setError('Enter a note or amount.')
@@ -91,15 +96,15 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   }
  }
  return <form className="report" onSubmit={submit}>
-  <h3>Write a review</h3>
+  <h3>{pilot?'Private note · clears on refresh':'Write a review'}</h3>
   <label>Venue spend per person (₹, optional)<input type="number" inputMode="numeric" min="0" max={max} name="spend"/></label>
   <label>Note (optional, up to 280 characters)<textarea name="note" maxLength={280} placeholder="What did you see? Leave out personal details."/></label>
   <p className="hint">{pilot?'Only visible on this page. Refreshing clears your review.':'Saved on this laptop only.'}</p>
   {error&&<p role="alert">{error}</p>}
-  <button className="primary" disabled={pending}>{pending?'Saving…':'Save review'}</button>
+  <button className="primary" disabled={pending}>{pending?'Saving…':pilot?'Save private note':'Save review'}</button>
  </form>
 }
-function Place({venue,origin}:{venue:Venue,origin?:Point}){
+function Place({venue,origin,now}:{venue:Venue,origin?:Point,now:number}){
  const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
  const [writing,write]=useState(false),[saved,confirm]=useState(false)
  useEffect(()=>{let active=true
@@ -109,20 +114,22 @@ function Place({venue,origin}:{venue:Venue,origin?:Point}){
  return <><h2 id="title">{venue.name}</h2>
  {failed?<><p>{venue.address||venue.area}</p><MapPanel origin={origin} venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
  <p>{data.address||data.area}</p>
+ <Hours venue={data} now={now}/><Schedule venue={data}/>
  <img src={photo(data)} className="detailPhoto" alt={data.name}/>
  <PhotoCredit venue={data}/>
  {data.source?.startsWith('https://www.district.in/dining/pune/')&&<a className="galleryLink" href={data.source} target="_blank" rel="noopener noreferrer">View venue photos on District ↗</a>}
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
- <small>Half the listed cost for two. Actual spending varies.</small>
+ <small>{data.category==='movie'?'Ticket prices vary by screening.':'Half the listed cost for two. Actual spending varies.'}</small>
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
  <MapPanel origin={origin} venue={data}/>
- <h3>{pilot?'Your reviews on this page':'Recent reviews'}</h3>
+ <CheckIn id={data.id} now={now}/>
+ <h3>{pilot?'Private notes':'Recent reviews'}</h3>
  {saved&&<p role="status">{pilot?'Private review added. It clears on refresh.':'Review saved locally.'}</p>}
  {writing?<VisitForm id={venue.id} done={visit=>{
   set({...data,observations:[visit,...data.observations].sort((a,b)=>Date.parse(b.observed_at)-Date.parse(a.observed_at)||b.id-a.id).slice(0,20)})
   write(false);confirm(true)
- }}/> : <button className="primary add" onClick={()=>{write(true);confirm(false)}}>Add review</button>}
- {!data.observations.length&&<p>No reviews yet.</p>}
+ }}/> : <button className="primary add" onClick={()=>{write(true);confirm(false)}}>{pilot?'Add private note':'Add review'}</button>}
+ {!data.observations.length&&<p>{pilot?'No private notes yet.':'No reviews yet.'}</p>}
  {data.observations.map(o=><div className="report" key={o.id}>
  <p>Spend {money(o.actual_spend_inr)}</p>
  {o.note&&<p>{o.note}</p>}</div>)}
@@ -146,7 +153,7 @@ function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
   <label>Round trip (₹)<input ref={input} inputMode="numeric" placeholder="Unknown" value={draft}
    pattern="[0-9]*" title="Whole rupees only" onChange={e=>{
     const raw=e.target.value
-    e.target.setCustomValidity(/^\d*$/.test(raw)&&Number(raw)<=max?'':'Enter a nonnegative whole amount.')
+    e.target.setCustomValidity(amount(raw)?'':'Enter a nonnegative whole amount.')
     set(raw)
    }} onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.setCustomValidity('');set(value)}}}/></label>
   {draft!==value&&<button type="submit">Apply</button>}
@@ -271,7 +278,7 @@ const storeKey='vibelens:tab:v1'
 function restore(){
  const saved:number[]=[],fares:Record<number,string>={}
  try{
-  const data=JSON.parse(sessionStorage.getItem(storeKey)||'{}')
+  const data=JSON.parse(localStorage.getItem(storeKey)||sessionStorage.getItem(storeKey)||'{}')
   if(Array.isArray(data?.saved))for(const id of data.saved){
    if(Number.isSafeInteger(id)&&id>0&&!saved.includes(id))saved.push(id)
   }
@@ -288,12 +295,21 @@ export default function App(){
  const [initial]=useState(restore)
  const [storageFailed,warn]=useState(false)
  const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
- const [plan,update]=useState(empty),[editing,edit]=useState(false),[place,view]=useState<Venue>()
+ const [start]=useState(()=>initialPlan(location.search))
+ const [selected,select]=useState<number[]>(start.ids),[comparing,compare]=useState(false)
+ const [code,room]=useState(location.pathname.match(/^\/plan\/([a-f0-9]{32})$/)?.[1]||'')
+ const [friends,invite]=useState(!!code)
+ const [dark,theme]=useState(false)
+ const [now,tick]=useState(Date.now)
+ useEffect(()=>{const id=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(id)},[])
+ useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
+ const [plan,update]=useState<Plan>(start.plan),[editing,edit]=useState(false),[place,view]=useState<Venue>()
  const [saved,setSaved]=useState<number[]>(initial.saved),[only,showSaved]=useState(false)
  const [revision,renew]=useState(0);const [fares,setFares]=useState<Record<number,string>>(initial.fares),[sort,sortBy]=useState('Featured')
  function persist(nextSaved:number[],nextFares:Record<number,string>){
   try{
-   sessionStorage.setItem(storeKey,JSON.stringify({saved:nextSaved,fares:nextFares}))
+   localStorage.setItem(storeKey,JSON.stringify({saved:nextSaved,fares:nextFares}))
+   sessionStorage.removeItem(storeKey)
    warn(false)
   }catch{warn(true)}
  }
@@ -301,20 +317,29 @@ export default function App(){
  function change(costs:Record<number,string>){setFares(costs);persist(saved,costs)}
  useEffect(()=>{
   let active=true
-  api<Venue[]>('venues').then(v=>{if(active)setVenues(v)}).catch(()=>{if(active)fail(true)})
+  api<Venue[]>('venues').then(v=>{if(active){
+   setVenues(v)
+   update(p=>({...p,area:v.some(x=>x.area===p.area)?p.area:'',category:v.some(x=>x.category===p.category)?p.category:''}))
+   select(ids=>ids.filter(id=>v.some(x=>x.id===id)))
+  }}).catch(()=>{if(active)fail(true)})
   return ()=>{active=false}
  },[retry])
  const all=venues||[],limit=rupees(plan.budget)
+ const picked=selected.flatMap(id=>all.filter(v=>v.id===id))
+ const link=planURL(plan,selected)
+ useEffect(()=>{history.replaceState(null,'',code?'/plan/'+code:link)},[link,code])
+ const totals=picked.map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
+ const summaryText=totals.map(({v,total})=>v.name+' · '+money(total)+' total per person').join(' vs ')+'\n'+location.origin+link
  const rows=all.filter(v=>(!only||saved.includes(v.id))&&(!plan.area||v.area===plan.area)&&(!plan.category||plan.category===v.category))
  .map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
  if(distances&&sort==='Featured')rows.sort((a,b)=>(distances[a.v.name]??Infinity)-(distances[b.v.name]??Infinity))
  if(sort==='Lowest spend')rows.sort((a,b)=>(a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
  if(sort==='Lowest total')rows.sort((a,b)=>(a.total??Infinity)-(b.total??Infinity))
- const groups={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
+ const groups:Record<string,string>={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
  const results=rows.filter(r=>r.status!=='over')
  function apply(p:Plan,reset=false){
   update(p);edit(false)
-  if(reset){renew(revision+1);change({});showSaved(false);sortBy('Featured')}
+  if(reset){select([]);renew(revision+1);change({});showSaved(false);sortBy('Featured')}
  }
  return <>
  <header>
@@ -327,18 +352,23 @@ export default function App(){
    <p>Compare cafés and restaurants, including the cost of getting there and back.</p>
    <button className="browse" onClick={()=>{document.querySelector<HTMLButtonElement>('.area>button')?.focus({preventScroll:true});document.querySelector('main')?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})}}>Browse places <Icon name="arrow"/></button>
   </div>
-  <Spotlight key={[only,plan.area,plan.category].join('/')} places={distances?rows.map(r=>r.v):rows.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
+  <Spotlight key={[only,plan.area,plan.category,plan.budget].join('/')} places={distances?results.map(r=>r.v):results.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
   </div>
  </header>
  <main className="wrap">
   <div className="bar">
-   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],['Deccan','Deccan']]} pick={area=>update({...plan,area})}>
+   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}>
     <Icon name="pin"/><span><small>Area</small>{plan.area||'Pune city'}</span></Dropdown>
    <Dropdown kind="category" label="Category" value={plan.category} choices={[['','All places'],...Object.entries(categories).filter(([k])=>all.some(v=>v.category===k))]} pick={category=>update({...plan,category})}>
     <Icon name="cup"/><span><small>Category</small>{categories[plan.category]||'All places'}</span></Dropdown>
    <Dropdown kind="budget" label="Per person" value={plan.budget} choices={[['','Any budget'],...[100,300,500,800].map((n):[string,string]=>[String(n),money(n)]),['custom','Custom amount…']]} pick={budget=>budget==='custom'?edit(true):update({...plan,budget})}>
     <Icon name="wallet"/><span><small>Per person</small>{limit===null?'Any budget':money(limit)}</span></Dropdown>
    <button className="primary" onClick={()=>edit(true)}><Icon name="tune"/> Edit plan</button>
+  </div>
+  <div className="extras"><button onClick={()=>invite(true)}>Plan with friends</button>
+   <Copy label="Copy plan link" text={location.origin+link}/>
+   <button aria-pressed={dark} onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
+   <button onClick={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}>Clear saved places &amp; fares</button>
   </div>
   <div className="nearby">
    <Icon name="pin"/><div><b role="status">{status}</b>
@@ -359,17 +389,31 @@ export default function App(){
      <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><img src={photo(v)} alt=""/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
      <div className="body"><h4>{v.name}</h4><small>{categories[v.category]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
+     <Hours venue={v} now={now}/>
+     <button className="pick" aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
      <div className="line"><div><small>Total / person</small><b key={total} aria-live="polite">{money(total)}</b></div><button className="view" onClick={()=>view(v)}>Details <Icon name="arrow"/></button></div>
-     <small>District · Checked {date(v.last_checked_at)}</small></div>
+     <small>{v.category==='movie'?'BookMyShow':'District'} · Checked {date(v.last_checked_at)}</small></div>
     </article>)]
   })}</div>
   <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Other images are illustrations.</p>
-  <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares survive refresh in this tab.'}</p>
+  <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares stay in this browser until cleared. Shared links contain filters and comparison IDs only.'}</p>
   </>}
  </main>
+ {picked.length>0&&<div className="compareBar"><button onClick={()=>select([])}>Clear</button><button className="primary" disabled={picked.length!==2} onClick={()=>compare(true)}>Compare ({picked.length}/2)</button></div>}
+ {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} venues={all} code={code} enter={room}/></Modal>}
+ {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
+ <div className="duo">{totals.map(({v,total,status})=><section key={v.id}>
+ <img src={photo(v)} alt=""/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
+ <Hours venue={v} now={now}/>
+ <small>Venue / person</small><b>{money(v.avg_spend_inr)}</b>
+ <Fare value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/>
+ <small>Total / person</small><strong className={status}>{money(total)}</strong><small>{groups[status]}</small>
+ </section>)}</div>
+ <Copy text={summaryText} label="Copy WhatsApp summary"/><small>Use Apply after editing a fare. The summary includes your estimated totals. Fares stay off the link.</small>
+ </Modal>}
  {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/></Modal>}
- {place&&<Modal close={()=>view(undefined)}><Place venue={place} origin={near?.point}/></Modal>}
+ {place&&<Modal close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}/></Modal>}
  </>
 }

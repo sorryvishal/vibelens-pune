@@ -3,7 +3,7 @@ import {locate,type Nearby} from './nearby'
 
 export function useNearby(){
  const [near,setNear]=useState<Nearby>()
- const [status,setStatus]=useState('Checking location…')
+ const [status,setStatus]=useState('Choose an area or find places nearby.')
  const request=useRef(0)
  function cancel(){request.current++}
  function stop(message:string){
@@ -27,16 +27,10 @@ export function useNearby(){
   },{timeout:12000,maximumAge:60000,enableHighAccuracy:false})
  }
  useEffect(()=>{
-  const timer=setTimeout(()=>{
-   try{
-    if(sessionStorage.getItem('vibelens:location')==='off')return stop('Location off. Choose an area instead.')
-   }catch{/* Storage is optional. */}
-   detect()
-  },0)
-  return ()=>{clearTimeout(timer);cancel()}
+  return cancel
  },[])
  function choose(enabled:boolean){
-  try{sessionStorage.setItem('vibelens:location',enabled?'on':'off')}catch{/* Storage is optional. */}
+
   if(enabled)detect()
   else stop('Location off. Choose an area instead.')
  }

@@ -9,6 +9,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
+mod social;
 
 async fn guard(
     State(token): State<String>,
@@ -31,6 +32,10 @@ async fn guard(
 pub fn router(pool: PgPool, token: String) -> Router {
     Router::new()
         .route("/api/health", get(health))
+        .route("/api/venues/{id}/checkins", get(social::reports).post(social::report))
+        .route("/api/rooms", post(social::create))
+        .route("/api/rooms/{code}",get(social::room))
+        .route("/api/rooms/{code}/members",post(social::join))
         .route("/api/venues", get(list))
         .route("/api/venues/{id}", get(detail))
         .route("/api/venues/{id}/observations", post(observe))

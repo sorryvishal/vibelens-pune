@@ -1,4 +1,6 @@
 export type Venue = {
+  weekly_hours?: [string,string][][] | null
+  hours_checked_at?: string | null
   id: number
   name: string
   area: string
@@ -42,7 +44,7 @@ export const photos: Record<string,{src:string,author:string,file:string,license
 }
 export function photo(v: Venue) {
   if(photos[v.name])return photos[v.name].src
-  return v.category==='cafe'?'/cafe.svg':'/food.svg'
+  return ['movie','hangout','cafe'].includes(v.category)?'/'+v.category+'.svg':'/food.svg'
 }
 export function date(value: string, time = false) {
   return new Date(value).toLocaleString('en-IN', {

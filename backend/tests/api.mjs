@@ -52,7 +52,7 @@ async function request(path, expected = 200, body) {
 sql('CREATE DATABASE ' + db + ' OWNER vibelens', true)
 try {
   await start()
-  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations WHERE success'), '2')
+  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations WHERE success'), '5')
   for(const [headers,status] of [[{},401],[{Authorization:'Bearer wrong'},401],
     [{Authorization:'Bearer '+process.env.VIBELENS_PROXY_TOKEN,Origin:'null'},403]]){
     const blocked=await fetch(origin+'/api/venues',{headers})
@@ -66,7 +66,7 @@ try {
     const {readFileSync} = await import('node:fs')
     sql(readFileSync('seeds/pune.sql','utf8'))
     sql(readFileSync('seeds/pune.sql','utf8'))
-    assert.equal((await request('venues')).length,12)
+    assert.equal((await request('venues')).length,15)
     const {VIBELENS_DB_PASSWORD, PGPASSFILE, ...env} = process.env
     execFileSync(process.execPath,['tests/browser.mjs'], {
       cwd:'../frontend',env:{...env,VL_TEST_API:origin},stdio:'inherit',timeout:75000
@@ -84,6 +84,22 @@ try {
   assert.deepEqual(found.map(v => v.avg_spend_inr), [300, null])
   assert.deepEqual((await request('venues?max_budget=0')).map(v => v.id), [5,2])
   assert.deepEqual((await request('venues/1')).observations, [])
+  const check='venues/1/checkins'
+  await request(check,422,{seating:'Empty',consent:false})
+  await request(check,200,{seating:'Packed',conversation:'Lively',consent:true})
+  assert.equal((await request(check))[0].seating,'Packed')
+  const {code}=await request('rooms',200,{title:'Friends'})
+  const group='rooms/'+code
+  const member={key:'a'.repeat(32),nickname:'One',budget:350,area:'',category:'cafe',vibe:''}
+  await request(group+'/members',200,member)
+  await request(group+'/members',200,{...member,vote:1})
+  const room=await request(group)
+  assert.equal(room.members.length,1)
+  assert.equal(room.members[0].vote,1)
+  assert.ok(!JSON.stringify(room).includes(member.key))
+  sql("UPDATE plan_rooms SET expires_at=now()-interval '1 hour'")
+  await request(group,404)
+  await request(group+'/members',404,member)
   for (const q of ['max_budget=-1','category=bad','area=','fare=20','day=Sat']) {
     await request('venues?' + q, 400)
   }
@@ -120,7 +136,7 @@ try {
   const recent = (await request('venues/1')).observations
   assert.equal(recent.length,20)
   assert.equal(recent[0].note,'20')
-  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations'), '2')
+  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations'), '5')
   sql('ALTER DATABASE ' + db + ' ALLOW_CONNECTIONS false',true)
   sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='" + db + "'",true)
   assert.deepEqual(await request('health',503),{error:'Database unavailable'})

@@ -67,7 +67,7 @@ header button:focus-visible{outline-color:#d2ffb9}
  .caption svg{width:34px;height:34px;padding:7px}
  .slides{margin-top:8px}
  .local{font-size:12px}
- .bar .budget{border-left:0!important;padding-left:0!important}
+ .bar .dropdown+.dropdown.budget{border-left:0;padding-left:0}
  .heading{margin-top:24px}
  .grid{gap:14px}
  .dock button{min-height:44px}

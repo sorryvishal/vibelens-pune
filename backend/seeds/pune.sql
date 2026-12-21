@@ -43,4 +43,27 @@ INSERT INTO venues (name, category, area, address, avg_spend_inr, source, maps_u
 SELECT name, category, area, address, for_two / 2, source, maps_url, TIMESTAMPTZ '2026-12-20 15:40:09+05:30'
 FROM listing l
 WHERE NOT EXISTS (SELECT 1 FROM venues v WHERE v.source = l.source);
+WITH hours(source,weekly) AS (VALUES
+('https://www.district.in/dining/pune/cafe-goodluck-deccan-gymkhana','[[["08:00","23:15"]],[["08:00","23:15"]],[["08:00","23:15"]],[["08:00","23:15"]],[["08:00","23:15"]],[["08:00","23:15"]],[["08:00","23:15"]]]'::jsonb),
+('https://www.district.in/dining/pune/vaishali-fc-road','[[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]]]'::jsonb),
+('https://www.district.in/dining/pune/roopali-restaurant-fc-road','[[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]]]'::jsonb),
+('https://www.district.in/dining/pune/wadeshwar-fc-road','[[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]]]'::jsonb),
+('https://www.district.in/dining/pune/cafe-kathaa-fc-road','[[["10:15","22:15"]],[["10:15","22:15"]],[["10:15","22:15"]],[["10:15","22:15"]],[["12:15","22:00"]],[["10:15","22:15"]],[["10:15","22:15"]]]'::jsonb),
+('https://www.district.in/dining/pune/cafe-peter-dhole-patil-road','[[["08:00","23:30"]],[["08:00","23:30"]],[["08:00","23:30"]],[["08:00","23:30"]],[["08:00","23:30"]],[["08:00","23:30"]],[["08:00","23:30"]]]'::jsonb),
+('https://www.district.in/dining/pune/shrooms-cafe-deccan-gymkhana','[[["10:00","23:30"]],[["10:00","23:30"]],[["10:00","23:30"]],[["10:00","23:30"]],[["10:00","23:30"]],[["10:00","23:30"]],[["10:00","23:30"]]]'::jsonb),
+('https://www.district.in/dining/pune/cafe-durga-10-kothrud','[[["11:30","22:30"]],[["11:30","22:30"]],[["11:30","22:30"]],[["11:30","22:30"]],[["11:30","22:30"]],[["11:30","22:30"]],[["11:30","22:30"]]]'::jsonb),
+('https://www.district.in/dining/pune/theobroma-kothrud','[[["08:00","23:59"]],[["08:00","23:59"]],[["08:00","23:59"]],[["08:00","23:59"]],[["08:00","23:59"]],[["08:00","23:59"]],[["08:00","23:59"]]]'::jsonb),
+('https://www.district.in/dining/pune/third-wave-coffee-fc-road','[[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]],[["08:00","23:59"],["00:00","03:00"]]]'::jsonb),
+('https://www.district.in/dining/pune/cafe-black-cat-wolf-deccan-gymkhana','[[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]],[["07:00","23:00"]]]'::jsonb),
+('https://www.district.in/dining/pune/tryst-caf%C3%A9-diner-shivaji-nagar','[[["10:30","22:30"]],[["10:30","22:30"]],[["10:30","22:30"]],[["10:30","22:30"]],[["10:30","22:30"]],[["10:30","22:30"]],[["10:30","22:30"]]]'::jsonb)
+) UPDATE venues v SET weekly_hours=h.weekly, hours_checked_at='2026-12-21 15:30+05:30'
+FROM hours h WHERE v.source=h.source AND v.hours_checked_at IS NULL;
+
+WITH cinemas(name,area,address,source) AS (VALUES
+('City Pride Kothrud','Kothrud','Survey 20/1,2, near Tara Residency, Kothrud, Pune','https://in.bookmyshow.com/cinemas/pune/city-pride-kothrud/buytickets/CPKT'),
+('City Pride R Deccan','Deccan','2nd Floor, R Deccan Mall, Jangli Maharaj Road, Pune','https://in.bookmyshow.com/cinemas/pune/city-pride-r-deccan/buytickets/CTRD'),
+('PVR ICON The Pavillion','Shivajinagar','3rd Floor, Pavillion Mall, Senapati Bapat Road, Pune','https://in.bookmyshow.com/cinemas/pune/pvr-icon-the-pavillion-pune/buytickets/PIPO')
+) INSERT INTO venues(name,area,category,address,source,last_checked_at)
+SELECT name,area,'movie',address,source,'2026-12-21 15:30+05:30' FROM cinemas c
+WHERE NOT EXISTS (SELECT 1 FROM venues v WHERE v.source=c.source);
 COMMIT;

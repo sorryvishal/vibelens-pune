@@ -27,7 +27,7 @@ function install(server){
      ((post||h.origin!==undefined)&&h.origin!=='http://'+host))
     return reject(403,'Open VibeLens on this laptop')
   if(!post&&req.method!=='GET')return reject(405,'Method unavailable')
-  if(!/^\/api\/(health|venues(\/\d+(\/observations)?)?)(\?[^#]*)?$/.test(req.url))
+  if(!/^\/api\/(health|rooms(\/[a-f0-9]{32}(\/members)?)?|venues(\/\d+(\/(observations|checkins))?)?)(\?[^#]*)?$/.test(req.url))
    return reject(404,'Unknown API route')
   if(post&&!/^application\/json(?:;|$)/i.test(h['content-type']||''))return reject(415,'Expected JSON')
   try{
@@ -58,7 +58,7 @@ const local = {
  host:'127.0.0.1',strictPort:true,cors:false,
  headers:{'X-DNS-Prefetch-Control':'off','Referrer-Policy':'no-referrer',
  'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
- 'Permissions-Policy':'geolocation=(), camera=(), microphone=()',
+ 'Permissions-Policy':'geolocation=(self), camera=(), microphone=()',
  'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; frame-src https://www.google.com; form-action 'self'",
  'Cache-Control':'no-store'}
 }

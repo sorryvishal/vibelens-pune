@@ -3,8 +3,7 @@
 body{padding:14px}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;font-weight:600;border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 15px;min-height:43px;border-radius:40px;transition:color .2s,background .2s,transform .2s}button:active{transform:scale(.97)}button:disabled{opacity:.55}button:hover{color:var(--green);background:#e5f2e9}button:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #21ae8f;outline-offset:2px}
 svg{flex:none}.wrap{width:min(1190px,91%);margin:auto}
 header{border-radius:32px;position:relative;overflow:hidden;isolation:isolate;background:#0c352d;color:white}
-.hero,header:after{position:absolute;inset:0;z-index:-1;content:''}
-.hero{background-size:cover;background-position:center 52%;animation:fade .38s ease-out}
+header:after{position:absolute;inset:0;z-index:-1;content:''}
 header:after{background:linear-gradient(90deg,#041f1bee,#05261e82 47%,transparent),linear-gradient(#04171294,transparent 46%,#031a16b8)}
 nav,.lead,.line,.slides,.dock,.local,strong,.options,.costs,.notice{display:flex;align-items:center;gap:10px}
 nav,.lead,.line,.costs,.notice{justify-content:space-between}
@@ -67,7 +66,6 @@ details::details-content{block-size:0;overflow:hidden;transition:block-size .32s
 details[open]::details-content{block-size:auto}
 @supports (interpolate-size:allow-keywords){details{interpolate-size:allow-keywords}}
 details .primary,.mapFrame{margin:12px 0 4px}
-.hero{inset:-12px;translate:var(--shift,0px) 0;transition:translate .6s ease-out;animation:pan .72s both}
 h1,.slides div{animation:reveal .54s cubic-bezier(.18,.78,.2,1) both}
 article,.notice,.report,.mapFrame,.fare button,[role=status],.body b[aria-live]{animation:rise .36s both}
 .body b[aria-live]{display:inline-block}

@@ -42,4 +42,13 @@ test('public catalog, private reviews, restricted paths and write protection',as
  const health=await fetch(root+'/healthz')
  assert.equal(health.status,200)
  assert.equal(health.headers.get('permissions-policy'),'geolocation=(self), camera=(), microphone=()')
+ const check=root+'/api/venues/1/checkins'
+ const opts={method:'POST',headers:{origin:'https://'+host,'content-type':'application/json'},body:'{}'}
+ assert.equal((await fetch(check,{method:'POST'})).status,403)
+ for(let n=0;n<5;n++)assert.equal((await fetch(check,opts)).status,200)
+ assert.equal((await fetch(check,opts)).status,429)
+ assert.equal((await fetch(root+'/api/rooms',opts)).status,200)
+ assert.equal((await fetch(root+'/api/rooms/short')).status,404)
+ assert.equal((await fetch(root+'/api/rooms/'+'a'.repeat(32))).status,200)
+ assert.equal((await fetch(root+'/api/rooms/'+'a'.repeat(32)+'/members',{...opts,body:'x'.repeat(2049)})).status,413)
 })

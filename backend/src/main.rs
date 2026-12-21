@@ -50,6 +50,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         sqlx::raw_sql(include_str!("../seeds/pune.sql")).execute(&pool).await
             .map_err(|_| "Venue seed failed")?;
     }
+    let cleanup=pool.clone();
+    tokio::spawn(async move {
+        loop {
+            for statement in ["DELETE FROM plan_rooms WHERE expires_at<=now()", "DELETE FROM public_checkins WHERE reported_at<now()-interval '30 days'"] {
+                if sqlx::query(statement).execute(&cleanup).await.is_err(){eprintln!("Scheduled cleanup failed");}
+            }
+            tokio::time::sleep(Duration::from_secs(3600)).await;
+        }
+    });
     println!("VibeLens ready at http://{}", listener.local_addr()?);
     axum::serve(listener, routes::router(pool, token)).await?;
     Ok(())

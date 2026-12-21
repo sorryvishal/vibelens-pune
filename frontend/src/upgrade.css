@@ -1,0 +1,42 @@
+.extras,.vote,.compareBar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.extras{margin:18px 0 8px}
+.extras button,.pick,.vote button,.compareBar{background:#fffefa;border:1px solid #d6e7dd;font-size:14px;min-height:44px}
+.extras button:first-child,.pick[aria-pressed=true],.vote button[aria-pressed=true]{background:#075d4e;color:white}
+.extras button:last-child{margin-left:auto}
+.progressRail button{min-height:44px}
+.hours{font-size:12px;font-weight:600;display:inline-block;margin:10px 0;border-radius:18px;padding:6px 10px;background:#edf1ee;color:#455d54}
+.open,.duo .fits{color:#075d4e;background:#dcf7e9}
+.closed,.duo .over{color:#991b1b;background:#fee2e2}
+.pick{margin:6px 0 6px 6px;padding:8px 12px}
+.compareBar{position:sticky;z-index:6;bottom:12px;margin:8px auto;padding:5px;width:fit-content;border-radius:40px;box-shadow:0 6px 25px #042b272b}
+.duo{clear:both;padding-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.duo section{display:grid;grid-template-rows:auto 3.5em 3em 4em auto auto 7.6em auto auto auto;align-items:center;min-width:0;overflow-wrap:anywhere}
+.duo h3{margin:0;font-size:clamp(15px,4vw,20px);line-height:1.15}
+.duo img{width:100%;aspect-ratio:1.45;object-fit:cover;border-radius:15px}
+.duo .fare,.duo .fare label,.duo .fare input{display:block;width:100%;min-width:0;margin:0}
+.duo .fare{align-self:start;margin-top:8px;font-size:13px}
+.duo .fare input{padding:8px}
+.duo strong{display:block;font-size:19px;border-radius:10px;padding:5px}
+.duo .hours{justify-self:start}
+.community{border-block:1px solid #c7dbce;margin-block:18px;padding-block:10px}
+.compact{display:grid;gap:12px;margin-block:14px}
+.compact label{display:grid;gap:5px;margin:0;font-size:14px}
+.compact select,.compact input{width:100%;min-width:0;background:#fffefa;color:#102c26;border:1px solid #a7bdb3;border-radius:12px;min-height:44px;font:inherit;padding:9px}
+.compact .consent{display:flex;align-items:center}
+.compact input[type=checkbox]{width:22px;flex:none;accent-color:#075d4e}
+.vote{justify-content:space-between;padding:8px 0}
+body:has(.compareBar) main{padding-bottom:30px}
+header:has(.intro):not(:has(.spotlight)) .intro{width:100%}
+@media(max-width:650px){
+ .extras{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ .extras button{font-size:13px;padding:6px 9px;margin:0;width:100%}
+ .duo{gap:8px}
+ .duo .hours{padding:5px;font-size:11px}
+ .duo strong{font-size:16px}
+}
+:root[data-theme=dark]{color-scheme:dark;background:#081c18;color:#eef5f1;--green:#aaf6d5;--ink:#eef5f1}
+[data-theme=dark] :is(.bar,.pop,article,.body,dialog,.sheet,.nearby,.compareBar,.notice,.extras button,.pick,.sort>button,.options button,.vote button,.close,input,textarea,select,.report,.costs){background:#0f2924;color:#eef5f1;border-color:#36584c}
+[data-theme=dark] :is(small,.hint,.nearby b,.costs label,.body h4,.grid h3,.sheet summary,.sheet small a,.bar button,.sort button,.sheet label,.sheet p,.sheet button){color:#d8ede5}
+[data-theme=dark] :is(button.primary,button.browse,.pick[aria-pressed=true],.options button[aria-pressed=true],.vote button[aria-pressed=true],.dropdown button[aria-expanded=true],.pop button:hover,.extras button:hover,.view,.originToggle,.galleryLink,.open,.duo .fits){background:#aaf6d5;color:#082e28}
+[data-theme=dark] :is(.closed,.duo .over){background:#3f1515;color:#fca5a5}
+[data-theme=dark] input::placeholder{color:#b7cec6}

@@ -1,0 +1,55 @@
+import {useEffect,useState} from 'react'
+import {api,ApiError,date,money,type Venue} from './api'
+import {amount,bucket,hours,summary,today,type Report} from './outing'
+
+export function Hours({venue:v,now}:{venue:Venue,now:number}){
+ const text=hours(v,now)
+ return <span className={'hours '+(text.startsWith('Open')?'open':text.startsWith('Closed')?'closed':'')}>{text}</span>
+}
+export function Schedule({venue:v}:{venue:Venue}){
+ return <>
+ {v.weekly_hours&&<details><summary>Weekly hours · IST</summary>
+ {v.weekly_hours.map((periods,i)=><p key={i}>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]} · {periods.map(x=>x.join('–')).join(', ')||'Closed'}</p>)}
+ <small>District · Checked {v.hours_checked_at&&date(v.hours_checked_at)}. Holiday hours can differ.</small></details>}
+ {v.category==='movie'&&v.source.startsWith('https://in.bookmyshow.com/')&&<a className="galleryLink" target="_blank" rel="noreferrer" href={v.source+'/'+today()}>Check live showtimes ↗</a>}
+ </>
+}
+export function CheckIn({id,now}:{id:number,now:number}){
+ const path='venues/'+id+'/checkins'
+ const [reports,set]=useState<Report[]>(),[retry,refresh]=useState(0),[failed,fail]=useState(false)
+ const [status,say]=useState(''),[cost,spend]=useState('')
+ useEffect(()=>{
+  let active=true
+  api<Report[]>(path).then(r=>{if(active){set(r);fail(false)}}).catch(()=>{if(active)fail(true)})
+  return ()=>{active=false}
+ },[path,retry])
+ return <section className="community"><h3>At this time · {bucket(now)}</h3>
+ <p role="status">{failed?'Reports unavailable':reports?summary(reports,now):'Checking reports…'}</p>
+ {failed&&<button onClick={()=>refresh(retry+1)}>Retry reports</button>}
+ {reports&&reports.length>0&&<details><summary>Recent firsthand reports</summary>{reports.slice(0,10).map((r,i)=><p key={i}>{date(r.reported_at,true)} · {r.seating} {r.conversation} {r.outdoor_quieter===true?'· Quieter outdoors':r.outdoor_quieter===false?'· No quieter outdoors':''} {r.spend!=null?money(r.spend):''}</p>)}</details>}
+ <details><summary>Check in now</summary>
+ <form className="compact" onSubmit={async e=>{
+  e.preventDefault()
+  const form=e.currentTarget,f=new FormData(form),outside=f.get('outside')
+  say('Sending…')
+  try{
+   await api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    seating:f.get('seating'),conversation:f.get('voice')||null,outdoor_quieter:outside?outside==='yes':null,
+    spend:cost?Number(cost):null,consent:f.has('consent')
+   })})
+   say('Check-in published.');form.reset();spend('');refresh(x=>x+1)
+  }catch(err){say(err instanceof ApiError&&err.status===429?'Too many reports. Try again in 10 minutes.':'Unable to post. Check your choices or connection.')}
+ }}>
+ <label>Seating<select name="seating" required><option value="">Choose what you see</option><option>Empty</option><option>Comfortable</option><option>Packed</option></select></label>
+ <label>Conversation (optional)<select name="voice"><option value="">Unknown</option><option value="Quiet">Quiet · normal voice</option><option value="Lively">Lively · easy to talk</option><option value="Loud">Loud · raise your voice</option></select></label>
+ <label>Quieter outdoors?<select name="outside"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></label>
+ <label>Spend per person (₹, optional)<input inputMode="numeric" value={cost} onChange={e=>{if(amount(e.target.value))spend(e.target.value)}}/></label>
+ <label className="consent"><input name="consent" type="checkbox" required/> I’m here and agree to publish these choices and the time for 30 days.</label>
+ <button className="primary" disabled={status==='Sending…'}>Post check-in</button>
+ </form><p role="status">{status}</p></details></section>
+}
+export function Copy({text,label}:{text:string,label:string}){
+ const [state,set]=useState('')
+ return <><button onClick={async()=>{try{await navigator.clipboard.writeText(text);set('Copied')}catch{set('Copy manually')}}}>{label}</button>
+ {state&&<small role="status">{state}</small>}{state==='Copy manually'&&<textarea readOnly value={text} onFocus={e=>e.target.select()}/>}</>
+}
