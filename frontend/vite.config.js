@@ -1,6 +1,6 @@
 import {defineConfig} from 'vite'
 import react from '@vitejs/plugin-react'
-import {readFileSync} from 'node:fs'
+import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 
 const target=process.env.VL_TEST_API || 'http://127.0.0.1:8787'
@@ -62,4 +62,19 @@ const local = {
  'Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; frame-src https://www.google.com; form-action 'self'",
  'Cache-Control':'no-store'}
 }
-export default defineConfig({plugins:[react(),{name:'local-api',configureServer:install,configurePreviewServer:install}],server:local,preview:local})
+export default defineConfig(({mode,command})=>{
+ const dir=new URL('./private-photos/',import.meta.url)
+ const files=mode!=='pilot'&&existsSync(dir)
+  ?readdirSync(dir).filter(name=>/^(?:[3-9]|1[0-4])\.(jpg|png|webp)$/.test(name)):[]
+ const localPhotos=Object.fromEntries(files.map(name=>[name.split('.')[0],'/private-photos/'+name]))
+ return {
+  define:{'import.meta.env.LOCAL_PHOTOS':JSON.stringify(localPhotos)},
+  plugins:[react(),{name:'local-api',configureServer:install,configurePreviewServer:install},
+   {name:'private-venue-preview',generateBundle(){
+    if(command==='build')for(const name of files){
+     this.emitFile({type:'asset',fileName:'private-photos/'+name,source:readFileSync(new URL(name,dir))})
+    }
+   }}],
+  server:local,preview:local,
+ }
+})

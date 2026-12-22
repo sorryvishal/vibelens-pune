@@ -31,5 +31,6 @@ CLAUDE.md
 *.jpg
 !frontend/public/roopali.jpg
 *.webp
+frontend/private-photos/
 .vscode/
 .DS_Store

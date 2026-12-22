@@ -18,6 +18,7 @@ import {hours} from './outing'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
+ refresh:'M20 11a8 8 0 0 0-14-4L3 10m0-6v6h6M4 13a8 8 0 0 0 14 4l3-3m0 6v-6h-6',
  clear:'M6 6l12 12M18 6 6 18',
  calendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M9 15h6M12 12v6',
  food:'M4 3v7q3 4 6 0V3M7 3v18M20 21V3q-6 3-5 11h5',
@@ -144,8 +145,34 @@ function ClearStorage({clear}:{clear:()=>void}){
  </div>
 }
 
+// Cuisine tags come from the matching District listings. Cinema landmarks
+// come from the catalog addresses. These are not live atmosphere reports.
+const profiles:Record<string,[number,string,string?,string?]>={
+ 'Cafe Goodluck':[0,'North Indian · Street food'],
+ 'Vaishali':[1,'South Indian · Continental'],
+ 'Roopali Restaurant':[2,'South Indian · Street food'],
+ 'Wadeshwar':[3,'Maharashtrian · South Indian'],
+ 'Cafe Kathaa':[4,'Coffee · Desserts'],
+ 'Cafe Peter':[5,'Asian · Indo-Chinese'],
+ 'Shrooms Cafe':[6,'Coffee · Continental'],
+ 'Cafe Durga':[7,'South Indian · Maharashtrian'],
+ 'Theobroma':[8,'Bakery · Desserts'],
+ 'Third Wave Coffee':[9,'Coffee · Continental'],
+ 'Cafe Black Cat & Wolf':[10,'Italian · Desserts'],
+ 'TRYST Café & Diner':[11,'Continental · Indo-Chinese'],
+ 'City Pride Kothrud':[12,'Near Tara Residency','Yappe','https://yappe.in/maharashtra/pune/city-pride-kothrud/132910'],
+ 'City Pride R Deccan':[13,'R Deccan Mall · Level 2','Mappls','https://www.mappls.com/c8a6sd'],
+ 'PVR ICON The Pavillion':[14,'The Pavillion · Level 3','MouthShut','https://www.mouthshut.com/product-reviews/pvr-icon-pavilion-mall-shivajinagar-pune-reviews-925917255'],
+}
+const localPhotos:Record<number,string>=import.meta.env.LOCAL_PHOTOS
+function imageFor(v:Venue){
+ const profile=profiles[v.name]
+ return photos[v.name]?.src||(profile&&localPhotos[profile[0]])
+}
 function VenueMedia({v}:{v:Venue}){
- if(photos[v.name])return <img src={photos[v.name].src} alt=""/>
+ const [failed,setFailed]=useState(false)
+ const src=imageFor(v)
+ if(src&&!failed)return <img src={src} alt="" decoding="async" onError={()=>setFailed(true)}/>
  return <i aria-hidden="true" className={'categoryMark '+v.category}><Icon name={v.category==='food'?'food':v.category==='movie'?'movie':v.category==='cafe'?'cup':'pin'}/></i>
 }
 
@@ -159,7 +186,8 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
  return <><h2 id="title">{venue.name}</h2>
  {failed?<><p>{venue.address||venue.area}</p><MapPanel origin={origin} venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
  <div className="venueIntro">
- {photos[data.name]&&<><img src={photos[data.name].src} className="detailPhoto" alt={data.name}/><PhotoCredit venue={data}/></>}
+ {imageFor(data)&&<><div className="detailMedia"><VenueMedia v={data}/></div><PhotoCredit venue={data}/></>}
+ <p>{profiles[data.name]?.[1]}</p>
  <p><strong>{categories[data.category]} · {data.area}</strong></p>
  {data.address&&<small>{data.address}</small>}
  <Hours venue={data} now={now}/><Schedule venue={data}/>
@@ -186,7 +214,12 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
 
 function PhotoCredit({venue}:{venue:Venue}){
  const info=photos[venue.name]
- if(!info)return null
+ if(!info){
+  const [id,,credit,url]=profiles[venue.name]??[]
+  const source=url??venue.source
+  if(!source?.startsWith('https://'))return null
+  return <small>{[7,11].includes(id)?'Chain photo':'Listing photo'} · <a href={source} target="_blank" rel="noreferrer">{credit??'District'} ↗</a> · View may have changed</small>
+ }
  return <small>{info.year&&info.year+" · "}Photo by <a href={'https://commons.wikimedia.org/wiki/File:'+info.file} target="_blank" rel="noreferrer">{info.author}</a> · <a href={'https://creativecommons.org/licenses/by-sa/'+info.license+'/'} target="_blank" rel="noreferrer">CC BY-SA {info.license}</a> · Cropped to fit</small>
 }
 
@@ -319,6 +352,7 @@ export default function App(){
  const [openNow,setOpenNow]=useState(false)
  const [radius,setRadius]=useState('')
  const [more,setMore]=useState(false)
+ const [round,changePicks]=useState(0)
  function explore(saves=false){
   setRadius('');setOpenNow(false);setHome(false);showSaved(saves);choose(false)
   window.scrollTo(0,0)
@@ -396,9 +430,32 @@ export default function App(){
   showSaved(saves);search('');choose(false);update({...plan,area:'',category:''})
   window.scrollTo(0,0)
  }
- const highlights=featured.filter(v=>photos[v.name]).slice(0,3)
- const savedFirst=featured.filter(v=>saved.includes(v.id)&&!highlights.includes(v))
- const browseGroups=[{key:'saved',label:'Your saved places',places:savedFirst},...collections.map(c=>({...c,places:featured.filter(v=>v.category===c.key&&!highlights.includes(v)&&!saved.includes(v.id))}))].filter(c=>c.places.length)
+ const categoriesOnHome=collections.map(c=>{
+  const places=featured.filter(v=>v.category===c.key)
+  const offset=round%(places.length||1)
+  return {...c,places:places.slice(offset).concat(places.slice(0,offset))}
+ })
+ const highlights=categoriesOnHome.flatMap(c=>c.places.slice(0,1))
+ const browseGroups=categoriesOnHome.map(c=>({...c,places:c.places.slice(1)})).filter(c=>c.places.length)
+ function discoveryCard(v:Venue,total:number|null=null){
+  const isSaved=saved.includes(v.id)
+  const distance=distances?.[v.name]
+  const price=total!==null?money(total)+' incl. travel':v.avg_spend_inr===null?'Price unknown':money(v.avg_spend_inr)+' / person'
+  return <div key={v.id} className="story" data-category={v.category}>
+   <button className="storyOpen" data-place={v.id} data-category={v.category} onPointerMove={tilt} onPointerLeave={resetTilt} onClick={()=>view(v)}>
+    <span className="storyPhoto"><VenueMedia v={v}/></span>
+    <span className="storyLabel">{categories[v.category]}</span>
+    <span className="storyText">
+     <small className="storyArea"><Icon name="pin"/>{v.area}{distance!=null?' · '+distance.toFixed(1)+' km':''}</small>
+     <strong>{v.name}</strong>
+     <small>{profiles[v.name]?.[1]}</small>
+     <span className="storyFacts"><span>{price}</span><span>{hours(v,now)}</span></span>
+    </span>
+   </button>
+   <button className="storySave" aria-label={'Save '+v.name} aria-pressed={isSaved} onClick={()=>save(isSaved?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button>
+  </div>
+ }
+ const friendsCard=<button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
  const [first,second]=totals
  const difference=first?.total!=null&&second?.total!=null?first.total-second.total:null
  const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
@@ -410,14 +467,16 @@ export default function App(){
    <button aria-label="Edit plan" onClick={()=>edit(true)}><Icon name="calendar"/></button>
   </div>
   <section className="discover">
-   <h1>Where to <em>in Pune?</em></h1>
+   <div className="dayHeading"><h1>Where to <em>in Pune?</em></h1>
+    <time>{new Date(now).toLocaleString('en-IN',{weekday:'long',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})} IST</time>
+   </div>
    <form role="search" className="find" onSubmit={e=>{e.preventDefault();if(!term&&!plan.category&&!plan.area&&!plan.budget&&!radius&&!openNow)explore();else document.getElementById('picks')?.scrollIntoView({block:'start'})}}>
     <Icon name="search"/><input type="search" placeholder="Search places, cafés, theatres…" aria-label="Search Pune" value={query} onChange={e=>search(e.target.value)}/>
     {query&&<button className="clearQuery" type="button" aria-label="Clear search" onClick={e=>{search('');e.currentTarget.form?.querySelector('input')?.focus()}}><Icon name="clear"/></button>}
     <button type="submit" aria-label="Show results"><Icon name="arrow"/></button>
    </form>
    <div className="quick" role="group" aria-label="Quick filters">
-    {(['cafe','food','movie'] as const).map(k=><button key={k} aria-pressed={plan.category===k} onClick={()=>update({...plan,category:plan.category===k?'':k})}><Icon name={k==='cafe'?'cup':k}/>{collections.find(c=>c.key===k)?.label}</button>)}
+    {(['cafe','food','movie'] as const).map(k=><button key={k} data-category={k} aria-pressed={plan.category===k} onClick={()=>update({...plan,category:plan.category===k?'':k})}><Icon name={k==='cafe'?'cup':k}/>{collections.find(c=>c.key===k)?.label}</button>)}
     {mobile&&<button aria-expanded={more} aria-label="More filters" onClick={()=>setMore(current=>!current)}><Icon name="tune"/></button>}
     {(!mobile||more)&&<>
      <Dropdown kind="budget" label="Budget" choices={[['','Any budget'],...['100','300','500','800'].map((n):[string,string]=>[n,'Up to ₹'+n])]} value={plan.budget} pick={budget=>update({...plan,budget})}><Icon name="wallet"/>{plan.budget?'≤ ₹'+plan.budget:'Budget'}</Dropdown>
@@ -426,30 +485,29 @@ export default function App(){
     </>}
    </div>
    {radius&&<p className="geo">{distances?'Straight-line distances from your location':status} <button onClick={()=>{setRadius('');disable()}}>Clear distance</button></p>}
-   <button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
+
    <section id="picks">
     {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading places…</p>:term||plan.category||plan.area||plan.budget||radius||openNow?<>
      <div className="pickTitle"><h2 aria-live="polite">{featured.length} {featured.length===1?'place':'places'}{limit!==null&&pending?' to check':''}</h2><button onClick={goHome}>Clear filters ×</button></div>
      {budgetSummary}
      {!featured.length&&<p>{radius&&!distances?'Distance needs a location in Pune.':'No matching places. Try a wider search.'}</p>}
-     <div className="searchRows">{ordered.filter(r=>r.status!=='over').map(({v,total})=><button key={v.id} onClick={()=>view(v)}>{photos[v.name]?<VenueMedia v={v}/>:<span className="venueIcon"><Icon name={v.category==='food'?'food':v.category==='movie'?'movie':v.category==='cafe'?'cup':'pin'}/></span>}<span>{v.name}<small>{v.area} · {total!==null?money(total)+' total':v.avg_spend_inr==null?'Price unknown':money(v.avg_spend_inr)+' + travel'}</small></span><Icon name="arrow"/></button>)}</div>
+     <div className="searchRows">{ordered.filter(r=>r.status!=='over').map(({v,total})=>discoveryCard(v,total))}</div>
+     {friendsCard}
     </>:<>
-     <div className="pickTitle"><h2>Places in Pune</h2><button onClick={()=>explore()}>See all <Icon name="arrow"/></button></div>
-     <div className="tiles">{highlights.map(v=>
-      <button key={v.id} onPointerMove={tilt} onPointerLeave={resetTilt} onClick={()=>view(v)}>
-       <VenueMedia v={v}/>
-       <span><small>{v.area} · {categories[v.category]}</small>{v.name}<small>{money(v.avg_spend_inr)} / person {saved.includes(v.id)&&' · Saved'}</small></span><Icon name="arrow"/>
-      </button>)}</div>
+     <div className="pickTitle"><h2>Places in Pune</h2>
+      <button className="refreshPicks" aria-label="Show another mix" onClick={()=>changePicks(n=>n+1)}><Icon name="refresh"/><span>New mix</span></button><button onClick={()=>explore()}>See all <Icon name="arrow"/></button></div>
+     <div className="tiles" aria-live="polite">{highlights.map(v=>discoveryCard(v))}</div>
+     {friendsCard}
      <div className="placeGroups">{browseGroups.map(({key,label,places})=>
       <section key={key} aria-label={label}>
-       <h3>{label}</h3>
-       <div className="placeRows">{places.map(v=>
-        <button key={v.id} data-place={v.id} onClick={()=>view(v)}>
-         <span className="placeSymbol"><Icon name={key==='saved'?'heart':key==='cafe'?'cup':key==='food'?'food':key==='movie'?'movie':'pin'}/></span>
-         <span>{v.name}<small>{v.area}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''} · {hours(v,now)}</small></span>
-         <span className="amount">{v.avg_spend_inr===null?'Price unknown':money(v.avg_spend_inr)}</span>
-         <Icon name="arrow"/>
-        </button>)}</div>
+       <div className="bundleTitle"><h3>{label}</h3>
+        <button aria-label={'Show all '+label} onClick={()=>{
+         update({...plan,category:key})
+         document.querySelector<HTMLButtonElement>('.quick [data-category="'+key+'"]')?.focus({preventScroll:true})
+         document.querySelector('.quick')?.scrollIntoView({block:'start'})
+        }}>See all {places.length+1}<Icon name="arrow"/></button>
+       </div>
+       <div className="placeRows">{places.map(v=>discoveryCard(v))}</div>
       </section>)}</div>
      <p className="priceNote">Estimated spend per person. Travel is extra.</p>
     </>}
@@ -546,7 +604,7 @@ export default function App(){
      <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><VenueMedia v={v}/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
      <div className="body"><h4>{v.name}</h4><small className={'budgetState '+status}>{groups[status]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
-     <Hours venue={v} now={now}/>
+     <small>{profiles[v.name]?.[1]}</small><Hours venue={v} now={now}/>
      <button className="pick" aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
@@ -555,7 +613,7 @@ export default function App(){
     </article>)}
     </div>
    </section>)}
-  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Icons indicate venues without photos.</p>
+  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Listing photos may differ from current interiors.</p>
   <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares stay in this browser until cleared. Shared links contain filters and comparison IDs only.'}</p>
   </>}
  </main>

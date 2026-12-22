@@ -12,7 +12,7 @@ Vibe-coded by [@sorryvishal](https://github.com/sorryvishal) with **OpenAI Codex
 | --- | --- |
 | [![Desktop home showing Pune venues](docs/desktop.png)](docs/desktop.png) | [![Mobile home with search and venue cards](docs/mobile.png)](docs/mobile.png) |
 
-Screenshots show the local test catalog. Opening times reflect the moment the screenshots were taken. See [photo credits](#photo-credits) for image sources and licenses.
+Home starts with a restaurant, a café and a theatre. **New mix** cycles through the catalog. Tap a heart to save a place, or choose a quick filter to browse one category. The screenshots show the repository build with the test catalog. Opening times reflect the moment the screenshots were taken. See [photo credits](#photo-credits) for image sources and licenses.
 
 ## What the numbers mean
 
@@ -67,6 +67,8 @@ Please read [SECURITY.md](SECURITY.md) before reporting issues.
 ## Photo credits
 
 The pilot serves three Wikimedia Commons thumbnails locally and crops them to fit with CSS. The images retain their respective licenses. Other listings use category icons. Historical photos may differ from the current storefront.
+
+The optional `frontend/private-photos/` folder is excluded from Git. Local builds can include those files in `frontend/dist/`. Use `npm --prefix frontend run build -- --mode pilot` for a shareable build that excludes them.
 
 - [Roopali Restaurant, FC Road (2012)](https://commons.wikimedia.org/wiki/File:Roopali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - [Coffee Good Luck in Pune (2025)](https://commons.wikimedia.org/wiki/File:Coffee_Good_Luck_in_Pune_(2025).jpg) by Djknusper, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
