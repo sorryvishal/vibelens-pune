@@ -6,17 +6,15 @@
   background-attachment:fixed;
  }
  :root[data-theme=dark]:has(.mobileHome){
-  --ink:#f2fff9;--tile:#143e3a;--wash:#245550;--accent:#aaf6d5;--lift:0 4px 10px #001e1e44;
-  background:linear-gradient(150deg,#123f3b,#061f21) fixed
+  --ink:#f2fff9;--tile:var(--slate);--wash:#245059;--accent:var(--foam);--lift:0 4px 10px #001e1e44;
+  background:linear-gradient(150deg,#183744,var(--night)) fixed
  }
  body:has(.mobileHome){padding:0;margin:0}
  .mobileHome{padding:22px clamp(12px,4.6vw,24px) calc(108px + env(safe-area-inset-bottom));color:var(--ink);font-size:14px}
- .mTop,.mBrand,.mHeading,.mSearch,.mSearch label,.mTabs,.mList article,.mPicks,.mSettings{display:flex;align-items:center;gap:10px}
+ .mTop,.mHeading,.mSearch,.mSearch label,.mTabs,.mList article,.mPicks,.mSettings{display:flex;align-items:center;gap:10px}
  .mTop,.mHeading{justify-content:space-between}
- .mBrand{font-size:20px;letter-spacing:-.8px;font-weight:750}
- .mBrand img{background:#033236;padding:7px;width:44px;height:44px;border-radius:50%}
  .mobileHome .dropdown{position:relative;width:auto;z-index:4}
- .mobileHome .dropdown>button,.mTabs button,.mInvite,.mPicks button:not(.primary),.mBudget{background:var(--tile);font-size:13px;color:var(--ink);min-height:44px}
+ .mobileHome .dropdown>button,.mTabs button,.mPicks button:not(.primary),.mBudget{background:var(--tile);font-size:13px;color:var(--ink);min-height:44px}
  .mobileHome .dropdown>button{box-shadow:var(--lift);gap:6px;padding:6px 14px;border-radius:24px}
  .mobileHome .dropdown .pop{left:auto;right:0;max-height:43dvh;overflow:auto;min-width:188px}
  .mobileHome h1{font:750 clamp(26px,8.2vw,34px)/44px "Segoe UI",sans-serif;letter-spacing:-.055em;margin:16px 0 14px}
@@ -24,27 +22,10 @@
  .mSearch label{background:var(--tile);padding:0 16px;border-radius:30px;height:48px;min-width:0;flex:1;box-shadow:inset 1px 4px 9px #12373514}
  .mSearch input{background:none;border:0;min-width:0;width:100%;padding:0;font-size:16px}
  .mSearch input::placeholder{color:var(--ink);opacity:.85;font-size:14px}
- .mobileHome .mFilter,.mTabs button[aria-pressed=true]{background:#033236;color:white;box-shadow:0 3px 10px #11534120}
+ .mobileHome .mFilter,.mTabs button[aria-pressed=true]{background:var(--night);color:white;box-shadow:0 3px 10px #11534120}
  .mFilter{width:48px;height:48px;padding:0}
  .mTabs{margin:14px 0 16px;gap:7px;flex-wrap:wrap}
  .mTabs button{padding:4px;flex:auto}
- .mobileHome .spotlight{position:relative;max-width:none;width:100%;margin:0;padding:0}
- .mobileHome .stage{width:100%;height:162px;aspect-ratio:auto}
- .mobileHome .behind{display:none}
- .mobileHome .postcard{border:none;box-shadow:var(--lift)}
- .mobileCaption{position:absolute;inset:0;display:flex;flex-direction:column;text-align:left;align-items:start;padding:14px 17px;gap:4px;background:linear-gradient(90deg,#021f24fa,#02212794 66%,#02212722);color:white;text-shadow:0 1px 4px #0008;font-size:13px}
- .mobileCaption small{color:#dcffed;text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:1.3px}
- .mobileCaption b{font-size:clamp(19px,6vw,25px);line-height:1.1;letter-spacing:-.04em;margin-top:3px}
- .mobileCaption span{display:flex;align-items:center;gap:4px}
- .mobileCaption span svg{width:15px;height:16px}
- .mobileCaption span:last-of-type{font-size:12px}
- .mobileCaption>svg{position:absolute;right:14px;bottom:13px;border-radius:50%;background:white;color:#033236;width:44px;height:44px;padding:12px}
- .mobileHome .slides{position:absolute;left:16px;bottom:1px;color:white}
- .mobileHome .slides button{min-width:44px;padding:0;border:0;background:none;backdrop-filter:none}
- .mobileHome .slides svg{width:16px}
- .mobileHome .dots{order:-1;display:flex;gap:5px;margin-right:6px}
- .dots i{width:5px;height:5px;border-radius:4px;background:#ffffff88}
- .dots .current{width:17px;background:white}
  .mHeading{margin:16px 0 6px;min-height:44px}
  .mobileHome .mHeading h2{font:700 20px/1.15 "Segoe UI",sans-serif;letter-spacing:-.04em}
  .mHeading>button{color:var(--accent);padding:8px 4px;font-size:13px}
@@ -58,8 +39,6 @@
  .mPrice small{display:inline;font-size:11px;margin-left:5px}
  .mList .mPick{width:44px;height:44px;padding:0;flex:none;background:var(--wash);color:var(--accent);font-size:21px}
  .mList .mPick[aria-pressed=true]{background:#075e55;color:white}
- .mInvite{margin-top:15px;width:100%;height:48px;gap:12px}
- .mInvite span{margin-left:auto;font-size:20px}
  .mobileHome .hint{font-size:12px;color:inherit;margin-top:24px}
  .mSettings,.mPicks{flex-wrap:wrap;margin:12px 0}
  .mSettings button,.mDetail>button{background:var(--wash);color:var(--ink);margin:3px 0}
@@ -67,27 +46,23 @@
  .mNav{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));inset-inline:4.6%;height:66px;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:0;z-index:10;background:#033236;border-radius:36px;box-shadow:0 5px 18px #022f3140}
  .mNav button{padding:3px 0;height:50px;flex-direction:column;gap:2px;background:none;color:white;font-size:11px}
  .mNav button[aria-current]{background:white;color:#033236}
- .mNav svg,.mTop svg,.mInvite svg{width:18px;height:18px}
+ .mNav svg,.mTop svg{width:18px;height:18px}
  @media(max-width:365px){
   .mobileHome{padding-inline:12px}
   .mTabs{gap:4px}
   .mTabs button{font-size:12px}
   .mList .mOpen{gap:8px}
-  .mBrand{font-size:17px;gap:6px}
  }
  @media(max-height:650px){
   .mobileHome{padding-top:10px}
   .mobileHome h1{margin:6px 0;line-height:36px}
   .mTabs,.mHeading{margin:8px 0}
   .mNav{bottom:calc(8px + env(safe-area-inset-bottom))}
-  .mobileHome:has(.mTabs button:not(:first-child)[aria-pressed=true]) :is(.spotlight,h1){display:none}
+  .mobileHome:has(.mTabs button:not(:first-child)[aria-pressed=true]) h1{display:none}
   .mTop{margin-bottom:8px}
  }
  @media(max-height:610px){
   .mobileHome h1{display:none}
-  .mobileHome .stage{height:150px}
-  .mobileCaption{padding-top:10px}
-  .mobileCaption b{font-size:19px}
   .mHeading{margin:3px 0}
  }
 }

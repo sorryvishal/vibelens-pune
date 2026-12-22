@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 
-import {ApiError, api, date, money, photo, photos, type Venue, type Detail, type Visit} from './api'
+import {ApiError, api, date, money, photos, type Venue, type Detail, type Visit} from './api'
 import {estimate, rupees} from './budget'
 import {useNearby} from './useNearby'
 import type {Point} from './nearby'
@@ -13,9 +13,16 @@ import './depth.css'
 import './upgrade.css'
 import './sections.css'
 import './mobile.css'
+import './sunset.css'
+import {hours} from './outing'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
+ clear:'M6 6l12 12M18 6 6 18',
+ calendar:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M9 15h6M12 12v6',
+ food:'M4 3v7q3 4 6 0V3M7 3v18M20 21V3q-6 3-5 11h5',
+ movie:'M2 8h20v12H2zM2 8l-1-4 20-3 1 4zM7 4l3 3M14 3l3 3',
+ explore:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-3 5-5 3 3-5Z',
  home:'M3 10L12 3l9 7v11h-6v-7H9v7H3Z',
  search:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M16 16l6 6',
  friends:'M15 21v-2q0-4-6-4t-7 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M16 3q6 4 0 8M18 15q4 1 4 6',
@@ -48,7 +55,7 @@ function Modal({close,children}:{close:()=>void,children:ReactNode}){
   Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(close)
  }
  return <dialog ref={dialog} aria-labelledby="title" onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
-  <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}>×</button>{children}</div>
+  <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}><Icon name="clear"/></button>{children}</div>
  </dialog>
 }
 
@@ -62,10 +69,10 @@ type Plan={area:string,category:string,budget:string}
 const empty:Plan={area:'',category:'',budget:''}
 const categories:Record<string,string>={cafe:'Café',food:'Restaurant',movie:'Theatre',hangout:'Hangout'}
 const collections=[
- {key:'food',label:'Restaurants',cover:'/vaishali.jpg'},
- {key:'cafe',label:'Cafés',cover:'/goodluck.jpg'},
- {key:'movie',label:'Theatres',cover:'/movie.svg'},
- {key:'hangout',label:'Hangouts',cover:'/hangout.svg'},
+ {key:'food',label:'Restaurants'},
+ {key:'cafe',label:'Cafés'},
+ {key:'movie',label:'Theatres'},
+ {key:'hangout',label:'Hangouts'},
 ]
 
 function jumpTo(id:string){
@@ -74,23 +81,10 @@ function jumpTo(id:string){
  target?.scrollIntoView({behavior:motionOff()?'instant':'smooth'})
 }
 
-function CollectionPicker({available}:{available:string[]}){
- const [preview,show]=useState('')
- return <>
-  <div className="scenery" aria-hidden="true">
-   {collections.filter(c=>available.includes(c.key)).map(c=>
-    <img key={c.key} src={c.cover} alt="" className={preview===c.key?'lit':''}/>)}
-  </div>
-  <div role="group" aria-label="Jump to a section" className="fan" id="collections" tabIndex={-1}
-   onPointerLeave={()=>show('')} onBlur={()=>show('')}>
-   {collections.filter(c=>available.includes(c.key)).map(c=>
-    <button key={c.key} onPointerEnter={()=>show(c.key)} onFocus={()=>show(c.key)}
-     onClick={()=>jumpTo('section-'+c.key)} aria-controls={'section-'+c.key}>
-     <img alt="" src={c.cover}/>{c.label}
-    </button>)}
-  </div>
- </>
+function Brand(){
+ return <strong className="brand"><i aria-hidden="true"/>Vibe<span>Lens</span></strong>
 }
+
 function Planner({all,current,apply}:{all:Venue[],current:Plan,apply:(p:Plan,reset?:boolean)=>void}){
  const [p,set]=useState(current)
  const options=(key:'area'|'category',label:string)=><fieldset><legend>{label}</legend><div className="options">
@@ -140,6 +134,21 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   <button className="primary" disabled={pending}>{pending?'Saving…':pilot?'Save private note':'Save review'}</button>
  </form>
 }
+function ClearStorage({clear}:{clear:()=>void}){
+ const [confirm,ask]=useState(false)
+ if(!confirm)return <button onClick={()=>ask(true)}>Clear saved places &amp; fares</button>
+ return <div className="clearActions" role="group" aria-label="Confirm clearing browser data">
+  Remove all places and fares from this browser?
+  <button onClick={()=>ask(false)}>Cancel</button>
+  <button onClick={()=>{clear();ask(false)}}>Remove all</button>
+ </div>
+}
+
+function VenueMedia({v}:{v:Venue}){
+ if(photos[v.name])return <img src={photos[v.name].src} alt=""/>
+ return <i aria-hidden="true" className={'categoryMark '+v.category}><Icon name={v.category==='food'?'food':v.category==='movie'?'movie':v.category==='cafe'?'cup':'pin'}/></i>
+}
+
 function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number,children?:ReactNode}){
  const [data,set]=useState<Detail>(),[retry,reload]=useState(0),[failed,fail]=useState(false)
  const [writing,write]=useState(false),[saved,confirm]=useState(false)
@@ -149,10 +158,12 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
  },[venue.id,retry])
  return <><h2 id="title">{venue.name}</h2>
  {failed?<><p>{venue.address||venue.area}</p><MapPanel origin={origin} venue={venue}/><button onClick={()=>{fail(false);reload(retry+1)}}>Couldn’t load details. Retry</button></>:!data?<p>Loading…</p>:<>
- <p>{data.address||data.area}</p>
+ <div className="venueIntro">
+ {photos[data.name]&&<><img src={photos[data.name].src} className="detailPhoto" alt={data.name}/><PhotoCredit venue={data}/></>}
+ <p><strong>{categories[data.category]} · {data.area}</strong></p>
+ {data.address&&<small>{data.address}</small>}
  <Hours venue={data} now={now}/><Schedule venue={data}/>
- <img src={photo(data)} className="detailPhoto" alt={data.name}/>
- <PhotoCredit venue={data}/>
+ </div>
  {data.source?.startsWith('https://www.district.in/dining/pune/')&&<a className="galleryLink" href={data.source} target="_blank" rel="noopener noreferrer">View venue photos on District ↗</a>}
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
  <small>{data.category==='movie'?'Ticket prices vary by screening.':'Half the listed cost for two. Actual spending varies.'}</small>
@@ -175,13 +186,18 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
 
 function PhotoCredit({venue}:{venue:Venue}){
  const info=photos[venue.name]
- if(!info)return <small>Illustration · Not a photograph of this place.</small>
- return <small>Photo by <a href={'https://commons.wikimedia.org/wiki/File:'+info.file} target="_blank" rel="noreferrer">{info.author}</a> · <a href={'https://creativecommons.org/licenses/by-sa/'+info.license+'/'} target="_blank" rel="noreferrer">CC BY-SA {info.license}</a> · Cropped to fit</small>
+ if(!info)return null
+ return <small>{info.year&&info.year+" · "}Photo by <a href={'https://commons.wikimedia.org/wiki/File:'+info.file} target="_blank" rel="noreferrer">{info.author}</a> · <a href={'https://creativecommons.org/licenses/by-sa/'+info.license+'/'} target="_blank" rel="noreferrer">CC BY-SA {info.license}</a> · Cropped to fit</small>
 }
 
 function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
- const [draft,set]=useState(value)
+ const [edit,setEdit]=useState({base:value,raw:value})
+ const set=(raw:string)=>setEdit({base:value,raw})
+ const draft=edit.raw
  const input=useRef<HTMLInputElement>(null)
+ // Details, Compare and the venue card can edit the same fare.
+ if(edit.base!==value)set(value)
+ useLayoutEffect(()=>{input.current?.setCustomValidity('')},[value])
  return <form className="fare" onSubmit={e=>{
   e.preventDefault()
   onApply(draft)
@@ -204,6 +220,28 @@ function Dropdown({label,value,choices,pick,children,kind}:{
  const root=useRef<HTMLDivElement>(null)
  const trigger=useRef<HTMLButtonElement>(null)
  function close(){toggle(false);trigger.current?.focus({preventScroll:true})}
+ useLayoutEffect(()=>{
+  if(!open||!root.current||!trigger.current)return
+  const button=trigger.current
+  const panel=root.current.querySelector<HTMLElement>('.pop')!
+  const nav=document.querySelector('.mNav,.sunNav,.compareBar')
+  function position(){
+   const rect=button.getBoundingClientRect()
+   const bottom=Math.min(innerHeight,nav?.getBoundingClientRect().top??innerHeight)
+   const below=bottom-rect.bottom-18,above=rect.top-18
+   const up=below<Math.min(315,panel.scrollHeight+2)&&above>below
+   panel.classList.toggle('above',up)
+   panel.style.maxHeight=Math.max(0,Math.min(315,up?above:below))+'px'
+  }
+  position()
+  panel.scrollTop=0
+  window.addEventListener('resize',position)
+  window.addEventListener('scroll',position,{passive:true})
+  return ()=>{
+   window.removeEventListener('resize',position)
+   window.removeEventListener('scroll',position)
+  }
+ },[open])
  useEffect(()=>{
   if(!open)return
   const dismiss=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))toggle(false)}
@@ -221,7 +259,7 @@ function Dropdown({label,value,choices,pick,children,kind}:{
    toggle(true)
    requestAnimationFrame(()=>items[i<0?(e.key==='ArrowDown'?0:items.length-1):(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus())
   }}>
-  <button ref={trigger} aria-expanded={open} aria-controls={kind+'-choices'} onClick={()=>toggle(!open)}>{children}<i aria-hidden="true"/></button>
+  <button ref={trigger} aria-expanded={open} aria-controls={kind+'-choices'} onClick={()=>toggle(current=>!current)}>{children}<i aria-hidden="true"/></button>
   <div className="pop" id={kind+'-choices'} role="group" aria-label={label} inert={!open}>
    {choices.map(([k,text])=><button key={k} aria-pressed={value===k} onClick={()=>{close();pick(k)}}>{text}</button>)}
   </div>
@@ -229,80 +267,7 @@ function Dropdown({label,value,choices,pick,children,kind}:{
 }
 
 const preference=window.matchMedia('(prefers-reduced-motion: reduce)')
-function motionOff(){
- const mode=document.documentElement.dataset.motion
- return mode?mode==='off':preference.matches
-}
-function MotionControl(){
- const [enabled,setEnabled]=useState(!motionOff())
- useEffect(()=>{
-  function sync(){setEnabled(!motionOff())}
-  preference.addEventListener('change',sync)
-  return ()=>preference.removeEventListener('change',sync)
- },[])
- return <button className="local motion" aria-pressed={enabled} aria-label="3D motion" onClick={()=>{
-  document.documentElement.dataset.motion=enabled?'off':'on'
-  setEnabled(!enabled)
- }}><span aria-hidden="true"/>3D motion {enabled?'on':'off'}</button>
-}
-function Spotlight({places,view,compact=false}:{places:Venue[],view:(place:Venue)=>void,compact?:boolean}){
- const [position,move]=useState(0)
- const start=useRef<number|null>(null)
- const swiped=useRef(false)
- const [playing,play]=useState(()=>!compact||!motionOff())
- const count=places.length
- useEffect(()=>{
-  if(!playing||count<2)return
-  const timer=setInterval(()=>{
-   if(!document.hidden&&!document.querySelector('dialog[open]')&&start.current===null)move(i=>i+1)
-  },5000)
-  return ()=>clearInterval(timer)
- },[playing,count,position])
- if(!count)return null
- const index=((position%count)+count)%count
- const current=places[index]
- const next=(step:number)=>{move(i=>i+step)}
- return <section className="spotlight" aria-label="Featured places" aria-roledescription="carousel" onKeyDown={e=>{
-  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
- }}>
-  <div className="stage" onPointerMove={compact?undefined:tilt} onPointerLeave={compact?undefined:resetTilt}
-    onPointerDown={e=>{start.current=e.clientX;swiped.current=false}}
-    onPointerCancel={()=>{start.current=null}}
-    onPointerUp={e=>{
-     if(start.current!==null&&Math.abs(e.clientX-start.current)>38&&count>1){
-      swiped.current=true;next(e.clientX<start.current?1:-1)
-     }
-     start.current=null
-    }}>
-   <div className="stack">
-    {!compact&&[2,1].filter(i=>i<count).map(i=><img key={i} className={'behind layer'+i} src={photo(places[(index+i)%count])} alt="" draggable={false}/>)}
-    <button className="postcard" aria-label={'Explore '+current.name} onClick={e=>{if(!e.detail||!swiped.current){view(current)}}}>
-     <img key={current.id} src={photo(current)} alt="" draggable={false}/>
-     {compact?<span className="mobileCaption" aria-live={playing?'off':'polite'}>
-      <small>Featured {categories[current.category]}{!photos[current.name]&&' · Illustration'}</small>
-      <b>{current.name}</b><span><Icon name="pin"/>{current.area}{current.avg_spend_inr!=null?' · '+money(current.avg_spend_inr)+' / person':''}</span>
-      <span>{current.avg_spend_inr==null?'Price unknown':'Travel extra'}</span><Icon name="arrow"/>
-     </span>:<span className="caption" aria-live={playing?'off':'polite'}><span><small>{current.area} · {photos[current.name]?"Photo":"Illustration"}</small>{current.name}</span><Icon name="arrow"/></span>}
-    </button>
-   </div>
-  </div>
-  {count>1&&<>
-   {!compact&&<div className="progressRail">
-    {places.map((v,i)=><button key={v.id} aria-label={'Show '+v.name} aria-current={index===i?'true':undefined}
-     onClick={()=>{move(i)}}/>)}
-   </div>}
-   <div className="slides">
-    <button aria-label="Previous photo" onClick={()=>next(-1)}><Icon name="arrow"/></button>
-    {compact?<span className="dots" aria-label={`Slide ${index+1} of ${count}`}>{places.map((v,i)=><i key={v.id} className={i===index?'current':''}/>)}</span>:<span>{String(index+1).padStart(2,'0')} / {String(count).padStart(2,'0')}</span>}
-    <button aria-label="Next photo" onClick={()=>next(1)}><Icon name="arrow"/></button>
-    <button className="player" aria-label={playing?'Pause slideshow':'Play slideshow'} onClick={()=>play(!playing)}>
-     <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d={playing?'M4 3h4v14H4zm8 0h4v14h-4z':'M5 2l13 8-13 8z'}/></svg>
-     {!compact&&(playing?'Pause':'Play')}
-    </button>
-   </div></>}
- </section>
-}
-
+function motionOff(){return preference.matches}
 function tilt(e:React.PointerEvent<HTMLElement>){
  if(e.pointerType!=='mouse'||motionOff())return
  const el=e.currentTarget,box=el.getBoundingClientRect()
@@ -333,7 +298,6 @@ function restore(){
 export default function App(){
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:760px)').matches)
  const [query,search]=useState('')
- const [expanded,expand]=useState(false)
  const [choosing,choose]=useState(false)
  useEffect(()=>{
   const media=matchMedia('(max-width:760px)')
@@ -350,7 +314,18 @@ export default function App(){
  const [selected,select]=useState<number[]>(start.ids),[comparing,compare]=useState(false)
  const [code,room]=useState(location.pathname.match(/^\/plan\/([a-f0-9]{32})$/)?.[1]||'')
  const [friends,invite]=useState(!!code)
- const [dark,theme]=useState(false)
+ const [dark,theme]=useState(true)
+ const [home,setHome]=useState(!code&&location.hash!=='#explore'&&(!location.search||location.hash==='#home'))
+ const [openNow,setOpenNow]=useState(false)
+ const [radius,setRadius]=useState('')
+ const [more,setMore]=useState(false)
+ function explore(saves=false){
+  setRadius('');setOpenNow(false);setHome(false);showSaved(saves);choose(false)
+  window.scrollTo(0,0)
+ }
+ function goHome(){
+  setHome(true);openTab(false);setMore(false);setOpenNow(false);setRadius('');update(empty)
+ }
  const [now,tick]=useState(Date.now)
  useEffect(()=>{const id=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(id)},[])
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
@@ -378,72 +353,139 @@ export default function App(){
  const all=venues||[],limit=rupees(plan.budget)
  const picked=selected.flatMap(id=>all.filter(v=>v.id===id))
  const link=planURL(plan,selected)
- useEffect(()=>{history.replaceState(null,'',code?'/plan/'+code:link)},[link,code])
+ useEffect(()=>{history.replaceState(null,'',code?'/plan/'+code:link+(home?(link==='/'?'':'#home'):'#explore'))},[link,code,home])
  const totals=picked.map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
  const summaryText=totals.map(({v,total})=>v.name+' · '+money(total)+' total per person').join(' vs ')+'\n'+location.origin+link
- const rows=all.filter(v=>(!only||saved.includes(v.id))&&(!plan.area||v.area===plan.area)&&(!plan.category||plan.category===v.category))
+ const rows=all.filter(v=>(!openNow||hours(v,now).startsWith('Open until'))&&(!radius||(distances?.[v.name]??Infinity)<=Number(radius))&&(!only||saved.includes(v.id))&&(!plan.area||v.area===plan.area)&&(!plan.category||plan.category===v.category))
  .map(v=>({v,...estimate(v.avg_spend_inr,rupees(fares[v.id]??''),limit)}))
  if(distances&&sort==='Featured')rows.sort((a,b)=>(distances[a.v.name]??Infinity)-(distances[b.v.name]??Infinity))
  if(sort==='Lowest spend')rows.sort((a,b)=>(a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
  if(sort==='Lowest total')rows.sort((a,b)=>(a.total??Infinity)-(b.total??Infinity))
  const groups:Record<string,string>={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
- const results=rows.filter(r=>r.status!=='over')
  const priority=Object.keys(groups)
- const sections=collections.map(c=>{
-  const items=rows.filter(r=>r.v.category===c.key)
-  if(sort==='Featured'&&!distances)items.sort((a,b)=>priority.indexOf(a.status)-priority.indexOf(b.status))
-  return {...c,items}
- }).filter(c=>c.items.length)
  function apply(p:Plan,reset=false){
-  update(p);edit(false)
-  search('');expand(false)
+  update(p);edit(false);setOpenNow(false);setRadius('')
+  if(home&&!reset)explore()
+  search('')
   if(reset){select([]);renew(revision+1);change({});showSaved(false);sortBy('Featured')}
  }
  const normalize=(s:string)=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
  const term=normalize(query)
- const matches=rows.filter(({v})=>normalize(v.name+' '+v.area).includes(term))
- const featured=matches.filter(r=>r.status!=='over').map(r=>r.v)
- if(!distances&&sort==='Featured')featured.sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))
- const preview=!expanded&&!query&&!only&&!plan.category&&!choosing&&limit===null&&sort==='Featured'
+ const matches=rows.filter(({v})=>normalize(v.name+' '+v.area+' '+categories[v.category]).includes(term))
  const ordered=matches.slice()
  if(sort==='Featured'&&!distances)ordered.sort((a,b)=>
   priority.indexOf(a.status)-priority.indexOf(b.status)||
-  (preview?Number(a.v.id===featured[0]?.id)-Number(b.v.id===featured[0]?.id):0)||
   Number(!!photos[b.v.name])-Number(!!photos[a.v.name])||
   (a.v.avg_spend_inr??Infinity)-(b.v.avg_spend_inr??Infinity))
+ const sections=collections.map(c=>{
+  const items=matches.filter(r=>r.v.category===c.key)
+  if(sort==='Featured'&&!distances)items.sort((a,b)=>priority.indexOf(a.status)-priority.indexOf(b.status))
+  return {...c,items}
+ }).filter(c=>c.items.length)
+ const within=ordered.filter(r=>r.status==='fits').length
+ const pending=ordered.filter(r=>r.status==='unknown').length
+ const budgetSummary=limit===null?null:<p className="budgetSummary" role="status">
+  <strong>{within} within {money(limit)}</strong> · {pending} missing costs · {ordered.length-within-pending} over budget
+  {pending>0&&<small>Check missing prices or add a round-trip fare before deciding.</small>}
+ </p>
+ const featured=ordered.filter(r=>r.status!=='over').map(r=>r.v)
  function togglePick(id:number){
   select(selected.includes(id)?selected.filter(x=>x!==id):[...selected,id])
  }
  function openTab(saves:boolean){
-  showSaved(saves);search('');expand(false);choose(false);update({...plan,area:'',category:''})
+  showSaved(saves);search('');choose(false);update({...plan,area:'',category:''})
   window.scrollTo(0,0)
  }
+ const highlights=featured.filter(v=>photos[v.name]).slice(0,3)
+ const savedFirst=featured.filter(v=>saved.includes(v.id)&&!highlights.includes(v))
+ const browseGroups=[{key:'saved',label:'Your saved places',places:savedFirst},...collections.map(c=>({...c,places:featured.filter(v=>v.category===c.key&&!highlights.includes(v)&&!saved.includes(v.id))}))].filter(c=>c.places.length)
+ const [first,second]=totals
+ const difference=first?.total!=null&&second?.total!=null?first.total-second.total:null
  const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
  return <>
- {mobile?<main className="mobileHome">
-  <div className="mTop"><div className="mBrand"><img src="/pin.svg" alt=""/>VibeLens</div>
+ {home?<main className="sunset">
+  <div className="sunTop">
+   <Brand/>
+   <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}><Icon name="pin"/>{plan.area||'Pune'}</Dropdown>
+   <button aria-label="Edit plan" onClick={()=>edit(true)}><Icon name="calendar"/></button>
+  </div>
+  <section className="discover">
+   <h1>Where to <em>in Pune?</em></h1>
+   <form role="search" className="find" onSubmit={e=>{e.preventDefault();if(!term&&!plan.category&&!plan.area&&!plan.budget&&!radius&&!openNow)explore();else document.getElementById('picks')?.scrollIntoView({block:'start'})}}>
+    <Icon name="search"/><input type="search" placeholder="Search places, cafés, theatres…" aria-label="Search Pune" value={query} onChange={e=>search(e.target.value)}/>
+    {query&&<button className="clearQuery" type="button" aria-label="Clear search" onClick={e=>{search('');e.currentTarget.form?.querySelector('input')?.focus()}}><Icon name="clear"/></button>}
+    <button type="submit" aria-label="Show results"><Icon name="arrow"/></button>
+   </form>
+   <div className="quick" role="group" aria-label="Quick filters">
+    {(['cafe','food','movie'] as const).map(k=><button key={k} aria-pressed={plan.category===k} onClick={()=>update({...plan,category:plan.category===k?'':k})}><Icon name={k==='cafe'?'cup':k}/>{collections.find(c=>c.key===k)?.label}</button>)}
+    {mobile&&<button aria-expanded={more} aria-label="More filters" onClick={()=>setMore(current=>!current)}><Icon name="tune"/></button>}
+    {(!mobile||more)&&<>
+     <Dropdown kind="budget" label="Budget" choices={[['','Any budget'],...['100','300','500','800'].map((n):[string,string]=>[n,'Up to ₹'+n])]} value={plan.budget} pick={budget=>update({...plan,budget})}><Icon name="wallet"/>{plan.budget?'≤ ₹'+plan.budget:'Budget'}</Dropdown>
+     <Dropdown kind="distance" label="Distance" choices={[['','Any distance'],['2','Within 2 km'],['5','Within 5 km'],['10','Within 10 km']]} value={radius} pick={r=>{setRadius(r);if(r&&!near)detect()}}><Icon name="pin"/>{radius?radius+' km':'Distance'}</Dropdown>
+     <button aria-pressed={openNow} onClick={()=>setOpenNow(current=>!current)}>Open now</button>
+    </>}
+   </div>
+   {radius&&<p className="geo">{distances?'Straight-line distances from your location':status} <button onClick={()=>{setRadius('');disable()}}>Clear distance</button></p>}
+   <button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
+   <section id="picks">
+    {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading places…</p>:term||plan.category||plan.area||plan.budget||radius||openNow?<>
+     <div className="pickTitle"><h2 aria-live="polite">{featured.length} {featured.length===1?'place':'places'}{limit!==null&&pending?' to check':''}</h2><button onClick={goHome}>Clear filters ×</button></div>
+     {budgetSummary}
+     {!featured.length&&<p>{radius&&!distances?'Distance needs a location in Pune.':'No matching places. Try a wider search.'}</p>}
+     <div className="searchRows">{ordered.filter(r=>r.status!=='over').map(({v,total})=><button key={v.id} onClick={()=>view(v)}>{photos[v.name]?<VenueMedia v={v}/>:<span className="venueIcon"><Icon name={v.category==='food'?'food':v.category==='movie'?'movie':v.category==='cafe'?'cup':'pin'}/></span>}<span>{v.name}<small>{v.area} · {total!==null?money(total)+' total':v.avg_spend_inr==null?'Price unknown':money(v.avg_spend_inr)+' + travel'}</small></span><Icon name="arrow"/></button>)}</div>
+    </>:<>
+     <div className="pickTitle"><h2>Places in Pune</h2><button onClick={()=>explore()}>See all <Icon name="arrow"/></button></div>
+     <div className="tiles">{highlights.map(v=>
+      <button key={v.id} onPointerMove={tilt} onPointerLeave={resetTilt} onClick={()=>view(v)}>
+       <VenueMedia v={v}/>
+       <span><small>{v.area} · {categories[v.category]}</small>{v.name}<small>{money(v.avg_spend_inr)} / person {saved.includes(v.id)&&' · Saved'}</small></span><Icon name="arrow"/>
+      </button>)}</div>
+     <div className="placeGroups">{browseGroups.map(({key,label,places})=>
+      <section key={key} aria-label={label}>
+       <h3>{label}</h3>
+       <div className="placeRows">{places.map(v=>
+        <button key={v.id} data-place={v.id} onClick={()=>view(v)}>
+         <span className="placeSymbol"><Icon name={key==='saved'?'heart':key==='cafe'?'cup':key==='food'?'food':key==='movie'?'movie':'pin'}/></span>
+         <span>{v.name}<small>{v.area}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''} · {hours(v,now)}</small></span>
+         <span className="amount">{v.avg_spend_inr===null?'Price unknown':money(v.avg_spend_inr)}</span>
+         <Icon name="arrow"/>
+        </button>)}</div>
+      </section>)}</div>
+     <p className="priceNote">Estimated spend per person. Travel is extra.</p>
+    </>}
+   </section>
+  </section>
+  <nav className="sunNav" aria-label="Main">
+   <button aria-current="page" onClick={goHome}><Icon name="home"/>Home</button>
+   <button onClick={()=>{search('');explore()}}><Icon name="explore"/>Explore</button>
+   {!mobile&&<button className="create" onClick={()=>edit(true)}>✦ Create outing plan</button>}
+   <button onClick={()=>{goHome();explore(true)}}><Icon name="heart"/>Saved</button>
+   <button onClick={()=>{if(picked.length===2)compare(true);else{search('');explore();choose(true)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
+  </nav>
+ </main>:mobile?<main className="mobileHome">
+  <div className="mTop"><Brand/>
    <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>{update({...plan,area});search('')}}>
     <Icon name="pin"/>{plan.area||'Pune city'}</Dropdown></div>
-  <h1>{only?'Saved places':choosing?'Choose two places':'Where to today?'}</h1>
+  <h1>{only?'Saved places':choosing?'Choose two places':'Explore Pune'}</h1>
   <div className="mSearch"><label><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
    <button className="mFilter" aria-label="Edit plan and settings" onClick={()=>edit(true)}><Icon name="tune"/></button></div>
   <div className="mTabs" role="group" aria-label="Category">
    {[{key:'',label:'All'},...collections.filter(c=>all.some(v=>v.category===c.key))].map(c=>
-    <button key={c.key} aria-pressed={plan.category===c.key} onClick={()=>{update({...plan,category:c.key});expand(false)}}>{c.label}</button>)}
+    <button key={c.key} aria-pressed={plan.category===c.key} onClick={()=>{update({...plan,category:c.key})}}>{c.label}</button>)}
   </div>
   {limit!==null&&<button className="mBudget" onClick={()=>edit(true)}>Budget {money(limit)} per person · Edit</button>}
   {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
-   {!only&&!expanded&&!choosing&&!query&&<Spotlight key={featured.map(v=>v.id).join()} places={featured.slice(0,3)} compact view={view}/>}
    <div className="mHeading"><h2>{choosing?'Compare '+picked.length+' of 2':only?'Saved ('+matches.length+')':query?'Search results':collections.find(c=>c.key===plan.category)?.label||'Places to compare'}</h2>
-    {preview&&ordered.length>2?<button onClick={()=>expand(true)}>See all ›</button>:<Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(s=>[s,s==='Featured'&&distances?'Nearest':s])} pick={sortBy}>Sort</Dropdown>}</div>
+    <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(s=>[s,s==='Featured'&&distances?'Nearest':s])} pick={sortBy}>Sort</Dropdown></div>
    {selected.length>0&&<div className="mPicks">{picked.map(v=><button key={v.id} aria-label={'Remove '+v.name} onClick={()=>togglePick(v.id)}>{v.name} ×</button>)}
     {picked.length===2&&<button className="primary" onClick={()=>compare(true)}>Compare both</button>}</div>}
-   {!featured.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!matches.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>{apply(empty);showSaved(false);choose(false)}}>Reset plan ↗</button></div>}
+   {!featured.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!matches.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>{apply(empty);showSaved(false);choose(false)}}>Clear filters ↗</button></div>}
+   {budgetSummary}
    <div className="mList">
-   {(preview?ordered.slice(0,2):ordered).map(({v,total,status})=>
+   {ordered.map(({v,total,status})=>
     <article key={v.id} data-venue={v.id}>
      <button className="mOpen" onClick={()=>view(v)}>
-      <img src={photo(v)} alt={photos[v.name]?'':'Illustration'}/>
+      <VenueMedia v={v}/>
       <span><b>{v.name}</b><small>{v.area} · {categories[v.category]}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''}</small>
        <span className="mPrice">{total!==null?money(total)+' total / person':v.avg_spend_inr==null?'Price unknown':<>{money(v.avg_spend_inr)} / person <small>+ travel</small></>}</span>
        {limit!==null&&<small className={'budgetState '+status}>{groups[status]}</small>}</span>
@@ -451,27 +493,20 @@ export default function App(){
      <button className="mPick" aria-label={(selected.includes(v.id)?'Remove from comparison ':'Compare ')+v.name} aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>togglePick(v.id)}>{selected.includes(v.id)?'✓':'+'}</button>
     </article>)}
    </div>
-   {preview&&<button className="mInvite" onClick={()=>invite(true)}><Icon name="friends"/>Plan with friends <span>›</span></button>}
-   {(!preview||storageFailed)&&<p className="hint">{storageFailed?'Storage unavailable. Changes may be lost on refresh.':'Estimates per person. Open a place for fares, hours, sources and image credits.'}</p>}
+   <p className="hint">{storageFailed?'Storage unavailable. Changes may be lost on refresh.':'Estimates per person. Open a place for fares, hours, sources and image credits.'}</p>
   </>}
   <nav className="mNav" aria-label="Mobile navigation">
-   <button aria-current={!only&&!choosing?'page':undefined} onClick={()=>openTab(false)}><Icon name="home"/>Home</button>
-   <button aria-current={choosing?'page':undefined} onClick={()=>{if(picked.length===2)compare(true);else{choose(true);showSaved(false);search('');window.scrollTo(0,0)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
+   <button onClick={goHome}><Icon name="home"/>Home</button>
+   <button aria-current={!only&&!choosing?'page':undefined} onClick={()=>openTab(false)}><Icon name="explore"/>Explore</button>
    <button aria-current={only?'page':undefined} onClick={()=>openTab(true)}><Icon name="heart"/>Saved</button>
+   <button aria-current={choosing?'page':undefined} onClick={()=>{if(picked.length===2)compare(true);else{choose(true);showSaved(false);search('');window.scrollTo(0,0)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
    <button onClick={()=>invite(true)}><Icon name="friends"/>Friends</button>
   </nav>
  </main>:<>
- <header>
-  <nav className="wrap"><strong><svg width="33" height="37" viewBox="0 0 40 44" aria-hidden="true"><path fill="#9ef4cf" d="M20 43C17 39 1 29 1 19a19 19 0 1 1 38 0c0 10-16 20-19 24"/><path stroke="#073831" strokeWidth="3" strokeLinecap="round" fill="none" d="M14 13v3m12-3v3M12 22q8 11 16 0"/></svg>VibeLens</strong>
-  <div className="dock"><button aria-pressed={!only} onClick={()=>showSaved(false)}>Plan</button><button aria-pressed={only} onClick={()=>showSaved(true)}><Icon name="heart"/> Saved {saved.length||''}</button></div>
-  <MotionControl/></nav>
-  <div className="wrap lead"><div className="intro">
-   <div className="eyebrow">Pune city guide · {pilot?'Pilot':'Local'}</div>
-   <h1 key={String(only)+plan.area}>{only?'Your':'Where to'}<br/><em>{only?'saved places.':'in Pune?'}</em></h1>
-   {sections.length>0?<CollectionPicker available={sections.map(c=>c.key)}/>:<button className="browse" onClick={()=>jumpTo('places')}>Browse places <Icon name="arrow"/></button>}
-  </div>
-  <Spotlight key={[only,plan.area,plan.category,plan.budget].join('/')} places={distances?results.map(r=>r.v):results.map(r=>r.v).sort((a,b)=>Number(!!photos[b.name])-Number(!!photos[a.name]))} view={view}/>
-  </div>
+ <header className="exploreHeader" id="collections" tabIndex={-1}>
+  <nav className="wrap"><Brand/>
+  <div className="dock"><button onClick={goHome}>Home</button><button aria-pressed={!only} onClick={()=>openTab(false)}>Explore</button><button aria-pressed={only} onClick={()=>openTab(true)}><Icon name="heart"/> Saved {saved.length||''}</button></div>
+  </nav>
  </header>
  <main className="wrap">
   <div className="bar">
@@ -483,21 +518,22 @@ export default function App(){
     <Icon name="wallet"/><span><small>Per person</small>{limit===null?'Any budget':money(limit)}</span></Dropdown>
    <button className="primary" onClick={()=>edit(true)}><Icon name="tune"/> Edit plan</button>
   </div>
+  <label className="exploreSearch"><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
   <div className="extras"><button onClick={()=>invite(true)}>Plan with friends</button>
    <Copy label="Copy plan link" text={location.origin+link}/>
    <button aria-pressed={dark} onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
-   <button onClick={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}>Clear saved places &amp; fares</button>
+   <ClearStorage clear={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
   </div>
   <div className="nearby">
    <Icon name="pin"/><div><b role="status">{status}</b>
     <small>{near?'Nearest city via GeoNames. Location stays here unless you request directions.':'Optional location for nearby places. You can also browse Pune city or Deccan.'}</small></div>
    {near?<button onClick={disable}>Turn off</button>:<button onClick={detect} disabled={status==='Checking location…'}>Locate me</button>}
   </div>
-  <div className="line heading" id="places" tabIndex={-1}><h2>{only?'Saved':'Compare'} <em>places</em></h2>
+  <div className="line heading" id="places" tabIndex={-1}><h2>{only?'Saved':choosing?'Choose two':'Explore'} places</h2>
    <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(k=>[k,distances&&k==='Featured'?'Nearest':k])} pick={sortBy}>{distances&&sort==='Featured'?'Nearest':sort}</Dropdown></div>
   {error?<div role="alert">Service unavailable. Please retry in a moment. <button className="primary" onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<p>Loading venues…</p>:<>
-  <p className="hint">Add your return fare to see the total. Leave it blank if unknown, or enter ₹0 for free travel.</p>
-  {!results.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!rows.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>apply(empty,true)}>Reset plan ↗</button></div>}
+  {budgetSummary??<p className="hint">Add a round-trip fare for your total. Leave it blank if unknown, or enter ₹0 for free travel.</p>}
+  {!featured.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!matches.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>{apply(empty);showSaved(false);choose(false)}}>Clear filters ↗</button></div>}
   {sections.map(({key,label,items})=>
    <section className="collection" key={key} aria-labelledby={'section-'+key}>
     <div className="line">
@@ -507,7 +543,7 @@ export default function App(){
     <div className="grid">
     {items.map(({v,total,status})=>
     <article key={v.id} data-venue={v.id}>
-     <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><img src={photo(v)} alt=""/></button>
+     <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><VenueMedia v={v}/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
      <div className="body"><h4>{v.name}</h4><small className={'budgetState '+status}>{groups[status]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
      <Hours venue={v} now={now}/>
@@ -519,7 +555,7 @@ export default function App(){
     </article>)}
     </div>
    </section>)}
-  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Other images are illustrations.</p>
+  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Icons indicate venues without photos.</p>
   <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares stay in this browser until cleared. Shared links contain filters and comparison IDs only.'}</p>
   </>}
  </main>
@@ -527,8 +563,9 @@ export default function App(){
  </>}
  {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} venues={all} code={code} enter={room}/></Modal>}
  {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
+ {totals.length===2&&<p className="compareNote" aria-live="polite">{difference===null?'Check venue prices and add both round-trip fares to compare totals.':difference===0?'Both outings cost the same per person.':(difference<0?first:second).v.name+' costs '+money(Math.abs(difference))+' less per person including travel.'}</p>}
  <div className="duo">{totals.map(({v,total,status})=><section key={v.id}>
- <img src={photo(v)} alt=""/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
+ <VenueMedia v={v}/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
  <Hours venue={v} now={now}/>
  <small>Venue / person</small><b>{money(v.avg_spend_inr)}</b>
  <Fare value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/>
@@ -541,12 +578,12 @@ export default function App(){
    <p role="status">{status}</p>
    {near?<button onClick={disable}>Turn off location</button>:<button onClick={detect}>Locate me</button>}
    <button onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
-   <MotionControl/><Copy label="Copy plan link" text={location.origin+link}/>
-   <button onClick={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}>Clear saved places &amp; fares</button>
+   <Copy label="Copy plan link" text={location.origin+link}/>
+   <ClearStorage clear={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
   </div>}
  </Modal>}
  {place&&<Modal close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}>
-  {mobile&&cost&&<div className="mDetail">
+  {cost&&<div className="mDetail">
    <Fare value={fares[place.id]??''} onApply={s=>change({...fares,[place.id]:s})}/>
    <p>Total / person <b>{money(cost.total)}</b> · {groups[cost.status]}</p>
    <button aria-pressed={saved.includes(place.id)} onClick={()=>save(saved.includes(place.id)?saved.filter(id=>id!==place.id):[...saved,place.id])}><Icon name="heart"/>{saved.includes(place.id)?'Saved':'Save place'}</button>

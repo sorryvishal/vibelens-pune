@@ -4,16 +4,28 @@ A mobile-friendly outing planner for Pune. Pick an area, category and per-person
 
 Vibe-coded by [@sorryvishal](https://github.com/sorryvishal) with **OpenAI Codex**. I shaped the features and design, and used Codex to write, debug and test the code.
 
+[Local setup](#run-locally) · [Testing guide](docs/PILOT.md) · [Android](android/README.md) · [Releases](https://github.com/sorryvishal/vibelens-pune/releases) · [Security](SECURITY.md)
+
+## Website preview
+
+| Desktop | Mobile |
+| --- | --- |
+| [![Desktop home showing Pune venues](docs/desktop.png)](docs/desktop.png) | [![Mobile home with search and venue cards](docs/mobile.png)](docs/mobile.png) |
+
+Screenshots show the local test catalog. Opening times reflect the moment the screenshots were taken. See [photo credits](#photo-credits) for image sources and licenses.
+
 ## What the numbers mean
 
-An empty fare means unknown. Enter zero only for free travel. Venue estimates use half the listed price for two and are not minimum orders. The 12 dining listings and three cinemas are dated snapshots. Cinema prices remain unknown. Check the linked BookMyShow page for current screenings. Each record has its own source and check date. Illustrations do not depict actual interiors.
+An empty fare means unknown. Enter zero only for free travel. Venue estimates use half the listed price for two and are not minimum orders. The 12 dining listings and three cinemas are dated snapshots. Cinema prices remain unknown. Check the linked BookMyShow page for current screenings. Each record has its own source and check date. Icons mark places without photos.
 
 ## Repository
 
 | Directory | Contents |
 | --- | --- |
-| [frontend](frontend) | React, TypeScript, Mint UI, budget logic and browser tests |
+| [frontend](frontend) | React, TypeScript, responsive search and venue lists, budget logic and browser tests |
 | [backend](backend) | Rust, Axum, SQLx, PostgreSQL migrations, venue seed and integration tests |
+| [android](android) | Android client, build instructions and release checks |
+| [docs](docs) | Website previews and a five-person usability test |
 | [deploy](deploy) | Pilot web server, gateway and access tests |
 | [.github/workflows](.github/workflows) | Checks for changes to the repository |
 
@@ -33,6 +45,8 @@ The PowerShell helpers use a preconfigured Windows PostgreSQL cluster. They are 
 ```sh
 npm run lint
 node frontend/tests/budget.mjs
+node frontend/tests/nearby.mjs
+node frontend/tests/outing.mjs
 node --test deploy/gateway.test.mjs
 npm --prefix frontend run build -- --mode pilot
 cargo check --manifest-path backend/Cargo.toml --locked
@@ -42,7 +56,7 @@ The integration suite uses disposable databases. On the configured Windows setup
 
 ## Pilot
 
-The hosted site is public. Anyone can read the venue catalog. The gateway blocks private observation access. Only structured check-ins and group planning have public write routes. Hosted reviews stay in page memory until refresh. The Rust API uses an internal credential and listens only on loopback. Keep database credentials in Render environment settings.
+Automatic deployment is disabled in the Render blueprint. When the public pilot runs, anyone can read the venue catalog. The gateway blocks private observation access. Only structured check-ins and group planning have public write routes. Hosted reviews stay in page memory until refresh. The Rust API uses an internal credential and listens only on loopback. Keep database credentials in Render environment settings.
 
 Location is optional. Locate me requests one reading on demand. Distances are straight-line estimates from the District listing coordinates, sorted within each budget group. The pilot only ranks nearby venues within 15 km of the closest listing and rejects readings with uncertainty above 5 km. City names indicate the nearest listed Indian town within 25 km, not administrative boundaries. The offline city index uses names and rounded coordinates from [GeoNames cities15000](https://download.geonames.org/export/dump/), filtered to India excluding PPLX, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -52,8 +66,9 @@ Please read [SECURITY.md](SECURITY.md) before reporting issues.
 
 ## Photo credits
 
-The pilot includes two Wikimedia Commons thumbnails, served locally and cropped to fit with CSS. The images retain their respective licenses. Other listings use illustrations.
+The pilot serves three Wikimedia Commons thumbnails locally and crops them to fit with CSS. The images retain their respective licenses. Other listings use category icons. Historical photos may differ from the current storefront.
 
+- [Roopali Restaurant, FC Road (2012)](https://commons.wikimedia.org/wiki/File:Roopali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - [Coffee Good Luck in Pune (2025)](https://commons.wikimedia.org/wiki/File:Coffee_Good_Luck_in_Pune_(2025).jpg) by Djknusper, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Vaishali Restaurant, FC Road](https://commons.wikimedia.org/wiki/File:Vaishali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 

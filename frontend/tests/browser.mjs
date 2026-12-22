@@ -34,13 +34,13 @@ function call(method,params={},session=sessionId){
 }
 const delay=ms=>new Promise(r=>setTimeout(r,ms))
 async function js(expression){
-  const res=await call('Runtime.evaluate',{expression,returnByValue:true})
+  const res=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})
   if(res.exceptionDetails)throw Error(res.exceptionDetails.exception?.description)
   return res.result.value
 }
 const click=async name=>{await js('Array.from(document.querySelectorAll("button")).find(b=>!b.closest("[inert]")&&b.textContent==='+JSON.stringify(name)+').click()');await delay(35)}
 async function expectText(str){for(let i=0;i<40;i++){if((await js('document.body?.innerText || ""')).includes(str))return;await delay(50)}throw Error('Missing '+str)}
-const timeout=setTimeout(()=>{chrome.kill();process.exit(2)},60000)
+const timeout=setTimeout(()=>{chrome.kill();process.exit(2)},160000)
 try{
   const {targetId}=await call('Target.createTarget',{url:'about:blank'})
   ;({sessionId}=await call('Target.attachToTarget',{targetId,flatten:true}))
@@ -58,16 +58,115 @@ for(const opts of [{},{method:'POST',headers:{Origin:'null','Content-Type':'appl
  assert.equal(denied.status,403)
 }
 await width(1366,1080)
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
 await call('Page.navigate',{url:local})
+await expectText('Places in Pune')
+await expectText('Restaurants')
+await fits();await shot('Sunset')
+assert.equal(await js('document.querySelectorAll(".tiles button,.placeRows button").length'),15)
+assert.equal(await js('document.querySelectorAll(".tiles img").length'),3)
+await tap('.tiles button:has(img[src="/roopali.jpg"])');await expectText('2012 · Photo by')
+await fits();await tap('.close');await delay(300)
+await tap('.placeRows button');await expectText('Recent reviews')
+await tap('.close');await delay(300)
+const menuFailures=[]
+let menuCount=0
+async function menus(names,reduced=false){
+ for(const name of names){
+  menuCount++
+  const selector='.'+name+'>button'
+  const result=await js(`(async()=>{
+   const b=document.querySelector('${selector}'), p=b.nextElementSibling
+   b.scrollIntoView({behavior:'instant',block:'center'})
+   const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+   await next()
+   const key=key=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}))
+   b.focus({preventScroll:true});b.click()
+   await next();await next()
+   const animated=()=>p.getAnimations().some(a=>a.transitionProperty==='opacity')
+   const opening=animated()
+   await Promise.allSettled(p.getAnimations().map(a=>a.finished))
+   const r=p.getBoundingClientRect()
+   const bottom=document.querySelector('.mNav,.sunNav')?.getBoundingClientRect().top??innerHeight
+   const visible=r.left>=0 && r.right<=document.documentElement.clientWidth+1 && r.top>=0 && r.bottom<=bottom+1
+   const hit=[r.top+12,r.bottom-12].every(y=>p.contains(document.elementFromPoint(r.left+r.width/2,y)))
+   key('ArrowDown');await next();await next()
+   const focused=p.contains(document.activeElement)
+   key('Escape');await next();await next()
+   const closing=animated()
+   await Promise.allSettled(p.getAnimations().map(a=>a.finished))
+   const closed=document.activeElement===b&&p.inert&&getComputedStyle(p).visibility==='hidden'
+   return {name:'${name}',w:innerWidth,h:innerHeight,opening,closing,visible,hit,focused,closed,bounds:[r.left,r.right,r.top,r.bottom,bottom].map(Math.round)}
+  })()`)
+  if(!result.visible||!result.hit||!result.focused||!result.closed||result.opening===reduced||result.closing===reduced)menuFailures.push(result)
+ }
+ await js("window.scrollTo({top:0,behavior:'instant'})")
+}
+for(const [w,h] of [[320,568],[390,844],[838,729],[844,390],[1366,900]]){
+ await width(w,h)
+ if(w<=760)await tap('[aria-label="More filters"]')
+ await menus(['area','budget','distance'])
+ if(w<=760)await tap('[aria-label="More filters"]')
+}
+await width(1366,1080)
+
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
+await menus(['area','budget','distance'],true)
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
+await js(`for(let i=0;i<100;i++)document.querySelector('.quick .budget>button').click()`)
+await delay(310)
+assert(await js('document.querySelector(".quick .budget .pop").inert'))
+await fill('.find input','A'.repeat(400));await fits()
+await tap('.clearQuery')
+for(const [w,h] of [[838,729],[390,844],[320,700]]){
+ await width(w,h)
+ await js("document.querySelector('.find input').focus()")
+ await fill('.find input','cafe');await fits()
+ assert(await js(`[...document.querySelectorAll('.find>*')].every(e=>{
+  const r=e.getBoundingClientRect(),f=e.parentElement.getBoundingClientRect()
+  return Math.abs((r.top+r.bottom-f.top-f.bottom)/2)<1
+ })`))
+ assert(await js('getComputedStyle(document.querySelector(".find input")).backgroundColor==="rgba(0, 0, 0, 0)"'))
+ assert(await js('getComputedStyle(document.querySelector(".find input")).outlineStyle==="none" && document.querySelector(".find input").scrollWidth<=document.querySelector(".find input").clientWidth'))
+ if(w===838)assert(await js('document.querySelector(".quick").offsetHeight<=46'))
+ await shot('Search-'+w)
+ await tap('.clearQuery');await expectText('Places in Pune')
+ assert(await js('document.activeElement===document.querySelector(".find input")'))
+}
+await width(1366,1080)
+assert(await js('!document.querySelector(".motion")'))
+await tap('.quick>button');await expectText('Cafe Goodluck')
+await click('Clear filters ×')
+await click('Open now');await expectText('Clear filters ×');await click('Clear filters ×')
+for(const w of [320,360,390,587,768,1024]){
+ await width(w,844);await fits()
+ if(w===390)await shot('Sunset-phone')
+}
+await width(390,844)
+await tap('[aria-label="More filters"]');await tap('.quick .budget>button')
+await click('Up to ₹100');await expectText('Clear filters ×');await click('Clear filters ×')
+await fill('.find input','goodluck');await expectText('Cafe Goodluck')
+await tap('.searchRows button');await expectText('Recent reviews');await tap('.close');await delay(300)
+await click('Clear filters ×');await width(1366,1080)
+await tap('.sunNav button:nth-child(2)')
 await expectText('Cafe Goodluck')
 await expectText('TRYST Café & Diner')
+for(const [w,h] of [[320,568],[390,844],[838,729],[844,390],[1366,900]]){
+ await width(w,h)
+ if(w<=760){
+  await tap('.mTabs button:nth-child(2)')
+  await menus(['area','sort'])
+  await tap('.mTabs button:first-child')
+ }else await menus(['area','category','budget','sort'])
+}
+console.log('Menu checks',menuCount,JSON.stringify(menuFailures))
+assert.equal(menuFailures.length,0)
+await width(1366,1080)
 assert.equal(await js('document.querySelectorAll("article").length'),15)
 assert.deepEqual(await js('[...document.querySelectorAll(".collection")].map(s=>[s.querySelector("h3").id,s.querySelectorAll("article").length])'),[['section-food',4],['section-cafe',8],['section-movie',3]])
-for(const key of ['movie','cafe','food']){
- await tap('.fan button[aria-controls="section-'+key+'"]')
- assert.equal(await js('document.activeElement.id'),'section-'+key)
- await tap('.collection>.line button')
-}
+assert(await js('!document.querySelector(".spotlight,.fan,.mInvite")'))
+await tap('.collection>.line button')
+assert.equal(await js('document.activeElement.id'),'collections')
 await tap('.collection:first-of-type .pick')
 await tap('.collection:last-of-type .pick')
 await expectText('Compare (2/2)')
@@ -77,31 +176,19 @@ await js('window.scrollTo({top:0,behavior:"instant"})')
 await delay(500)
 assert(await js('[...document.images].every(x=>x.naturalWidth>0)'))
 await shot('Website')
-const featured=()=>js('document.querySelector(".caption,.mobileCaption").innerText')
-const initial=await featured()
-if(await js('document.querySelector(".motion").getAttribute("aria-pressed")==="false"'))await tap('.motion')
-await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:860,y:205})
-await delay(530)
-
-assert(await js('getComputedStyle(document.querySelector(".stack")).transform.startsWith("matrix3d")'))
-await js(`document.querySelector('.postcard').focus();document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'ArrowRight'}))`)
-await delay(150)
-assert.notEqual(await featured(),initial)
-await tap('.postcard');await expectText('Recent reviews')
-assert((await featured()).includes(await js('document.querySelector("dialog h2").textContent')))
-await tap('.close');await delay(320)
+await fill('.exploreSearch input','kothrud')
+assert(await js('[...document.querySelectorAll("article")].every(a=>a.innerText.includes("Kothrud")) && document.querySelectorAll("article").length>0'))
+await fill('.exploreSearch input','');await expectText('Cafe Goodluck')
+await js(`document.querySelector('.cover').dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',clientX:100,clientY:200,bubbles:true}))`)
+assert(await js('document.querySelector(".cover").style.getPropertyValue("--pitch")!==""'))
 await width(844,390);await fits()
 await width(375,812);await fits()
-const before=await featured()
-await js(`for(const [event,clientX] of [['pointerdown',240],['pointerup',90]])document.querySelector('.stage').dispatchEvent(new PointerEvent(event,{pointerType:'touch',clientX,bubbles:true}))`)
-await delay(180)
-assert.notEqual(await featured(),before)
 for(const w of [320,360,390,490,587,760,761,768,1024,1440]){
  await width(w,844);await fits()
  if(w<=760){
   await tap('.mFilter');await fits();await tap('.close');await delay(230)
   await tap('.area>button');await fits();await tap('.area>button')
-  assert(await js('document.querySelectorAll(".mOpen").length===2 && document.querySelector(".mList article").offsetHeight<=122'))
+  assert(await js('document.querySelectorAll(".mOpen").length===15 && document.querySelector(".mList article").offsetHeight<=122'))
   continue
  }
  await tap('.bar .primary');await fits()
@@ -122,17 +209,16 @@ await fill('.mSearch input','roopali');await tap('.mOpen');await expectText('Sav
 await tap('.mDetail>button');await tap('.close');await delay(250)
 await tap('.mNav button:nth-child(3)');await expectText('Roopali')
 await tap('.mOpen');await tap('.mDetail>button');await tap('.close');await delay(250)
-await tap('.mNav button');await tap('.mTabs button:nth-child(2)')
+await tap('.mNav button');await tap('.sunNav button:nth-child(2)');await tap('.mTabs button:nth-child(2)')
 await width(587,514);await fits();await shot('Restaurants-test')
 assert(await js('document.querySelector(".mList article:nth-child(2)").getBoundingClientRect().bottom<=document.querySelector(".mNav").getBoundingClientRect().top'))
 await tap('.mPick');await tap('.mList article:nth-child(2) .mPick')
 await click('Compare both');await fits();await tap('.close');await delay(250)
 await tap('.mPick');await tap('.mList article:nth-child(2) .mPick')
-await tap('.mNav button');await width(360,800);await tap('.mFilter')
+await tap('.mNav button');await tap('.sunNav button:nth-child(2)');await width(360,800);await tap('.mFilter')
 await click('Deccan');await click('Café');await click('₹100');await tap('form .primary');await expectText('No matches within your budget')
 await tap('.notice button');await tap('.mNav button:last-child');await fits()
 await tap('.close');await delay(250);await width(1024,844)
-await tap('.slides button:last-child')
 await tap('.bar .primary')
 await click('Deccan');await click('Café');await click('₹100');await tap('form .primary');await expectText('No matches within your budget');await tap('.bar .primary');await click('₹300')
 await tap('form .primary')
@@ -174,7 +260,7 @@ for(const [mode,flag] of [['Transit','r'],['Car','d'],['Walk','w']]){
  await fits()
  await tap('.mapFrame button:last-of-type')
 }
-assert(await js('!window.redirected && location.href==="'+local+'"'))
+assert(await js('!window.redirected && location.href==="'+local+'#explore"'))
 await tap('details:last-of-type summary')
 await expectText('Add review')
 await tap('.add');await fits()
@@ -202,10 +288,10 @@ assert.equal(posts.length,1)
 assert.deepEqual(Object.keys(JSON.parse(posts[0].postData)).sort(),['actual_spend_inr','note'])
 assert(!requests.some(r=>/^https?:/.test(r.url)&&!r.url.startsWith(local)&&!r.url.startsWith("https://www.google.com/maps?")))
 assert(!requests.some(r=>r.url.includes('fare')))
-if(await js('document.querySelector(".motion").getAttribute("aria-pressed")==="true"'))await tap('.motion')
+
 await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
 await tap('.close');await tap('.area>button')
-assert(await js('document.getAnimations().length===0 && getComputedStyle(document.querySelector(".stack")).transform==="none"'))
+assert(await js('document.getAnimations().length===0 && getComputedStyle(document.querySelector(".cover button:first-child")).transform==="none"'))
 await click('Deccan')
 assert(await js('document.querySelector(".area>button").innerText.includes("Deccan")'))
 await tap('.bar .primary');await click('Reset plan');await delay(150)
@@ -214,6 +300,7 @@ await tap('article:has([aria-label="View Vaishali"]) .pick')
 assert(await js('location.search.includes("compare=")'))
 await tap('.compareBar .primary');await fits()
 await fill('.duo input','50');await tap('.duo .fare button')
+assert.equal(await js('document.querySelector(\'article:has([aria-label="View Cafe Goodluck"]) .fare input\').value'),'50')
 await expectText('₹300');await expectText('Copy WhatsApp summary')
 await width(320,700);await fits();await shot('Compare-test')
 await width(1024,844)
@@ -222,22 +309,58 @@ await call('Page.reload');await expectText('Compare (2/2)')
 assert.equal(await js('document.querySelector(\'article:has([aria-label="View Cafe Goodluck"]) .fare input\').value'),'50')
 await tap('article:has([aria-label="View Cafe Goodluck"]) .view')
 await expectText('Weekly hours');await expectText('Check in now')
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
+async function disclosure(label){
+ const state=await js(`(async()=>{
+  const s=[...document.querySelectorAll('dialog summary')].find(el=>el.innerText.includes('${label}'))
+  const d=s.parentElement
+  const cycle=async()=>{
+   s.click()
+   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+   const transitions=d.getAnimations({subtree:true})
+   await Promise.allSettled(transitions.map(a=>a.finished))
+   return [d.open,transitions.length]
+  }
+  return [await cycle(),await cycle()]
+ })()`)
+ assert(state[0][0]&&!state[1][0]&&state.every(x=>x[1]>0),label+JSON.stringify(state))
+}
+await disclosure('Weekly hours')
+await disclosure('Check in now')
 await tap('.community details summary')
+for(const field of ['seating','voice','outside']){
+ const options=await js(`Array.from(document.querySelector('[name=${field}]').options,o=>o.value)`)
+ for(const value of options){
+  await js(`(()=>{const select=document.querySelector('[name=${field}]');select.value=${JSON.stringify(value)};select.dispatchEvent(new Event('change',{bubbles:true}))})()`)
+  assert.equal(await js(`document.querySelector('[name=${field}]').value`),value)
+ }
+}
 await fill('[name=seating]','Comfortable')
 await tap('[name=consent]');await tap('.community form button')
-await expectText('Check-in published');await expectText('Reported 0 min ago')
+await expectText('Check-in published');await expectText('Reported 0 min ago');await disclosure('Recent firsthand reports');await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
 await tap('.close');await delay(200)
 await tap('.extras button');await fill('[name=title]','Test friends')
 await tap('.compact button');await expectText('Join plan')
+for(const [w,h] of [[838,729],[360,568]]){
+ await width(w,h);await fits()
+ assert(await js(`(()=>{
+  const dialog=document.querySelector('dialog')
+  dialog.scrollTop=dialog.scrollHeight
+  return dialog.scrollTop>0 && getComputedStyle(dialog).scrollbarWidth==='none' && getComputedStyle(document.documentElement).overflowY==='hidden'
+ })()`))
+ await shot('Sheet-'+w)
+ await js('document.querySelector("dialog").scrollTop=0')
+}
+await width(1024,844)
 await fill('[name=nickname]','Friend');await fill('.compact input[inputmode=numeric]','400')
 await tap('.compact button');await expectText('Group limit')
 await tap('.vote button');await expectText('1 vote');await fits()
 assert(await js('location.pathname.startsWith("/plan/")'))
 await tap('.close');await delay(150)
-await click('Dark mode');await fits();await width(390,850);await shot('Dark-test')
+await click('Light mode');await click('Dark mode');await fits();await width(390,850);await shot('Dark-test')
 await width(1024,844)
 await tap('article:has([aria-label="View City Pride Kothrud"]) .view')
 await expectText('Check live showtimes')
 assert.deepEqual(errors,[])
-console.log('9 widths, landscape, 3D tilt, keyboard, swipe, reduced motion, photos, planner, costs, saves, sorting, details, directions interception, POST, reload and privacy checks passed')
+console.log('Responsive widths, landscape, 3D tilt, keyboard, reduced motion, photos, planner, costs, saves, sorting, details, directions interception, POST, reload and privacy checks passed')
 }finally{clearTimeout(timeout);chrome.kill();await server.close()}

@@ -1,32 +1,13 @@
 /* Photography stays interactive while the cost controls stay level. */
 :root{--curve:cubic-bezier(.2,.78,.22,1);--ink:#082e28;background:#f5f6ee}
 header{background:radial-gradient(ellipse at 88% 82%,#308875,transparent 49%),linear-gradient(115deg,#062923,#0d5045)}
-header:after{background:repeating-radial-gradient(ellipse 35% 80% at 76% 53%,transparent 0 23px,#aaf6d527 24px,transparent 25px);mask-image:linear-gradient(110deg,transparent 33%,black)}
-header nav{border-bottom:1px solid #ffffff24}
-.lead{align-items:center;padding:20px 0 74px}
-.intro{width:46%}
-.eyebrow{text-transform:uppercase;color:var(--mint)}
-.intro h1{font-size:clamp(55px,6vw,88px);line-height:.98}
 
-.browse,.browse:hover{background:var(--mint);color:var(--ink);padding:13px 22px;gap:20px}
-.browse svg{rotate:90deg;transition:translate .2s}
-.browse:hover svg{translate:0 3px}
-.spotlight{width:49%;max-width:565px;padding:20px 5% 0 2%}
-.stage{perspective:1100px;touch-action:pan-y pinch-zoom;aspect-ratio:1.76;position:relative}
-.stack,.behind,.postcard,.postcard img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;border-radius:24px}
-.stack{transform-style:preserve-3d;transform:rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg));transition:transform .32s var(--curve)}
-.behind{border:3px solid #cafce1;box-shadow:0 13px 30px #001a1855;pointer-events:none}
-.layer1{transform:translate3d(6%,-2%,-45px) rotate(5deg);filter:brightness(.82)}
-.layer2{transform:translate3d(12%,-4%,-90px) rotate(10deg);filter:brightness(.64)}
-.postcard,.postcard:hover{overflow:hidden;padding:0;border:3px solid #e6fff0;background:#0f4037;color:white;box-shadow:0 20px 36px #041d1966}
-.postcard img{animation:turn .48s var(--curve);border-radius:0}
-.postcard:after,.cover button:first-child:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--light,50% 50%),#fffff52b,transparent 55%);opacity:0;transition:opacity .25s}
-.caption{position:absolute;inset:auto 0 0;display:flex;justify-content:space-between;align-items:end;background:linear-gradient(transparent,#031511ee 74%);text-align:left;font-size:clamp(18px,1.65vw,26px);letter-spacing:-.03em;padding:58px 20px 17px;line-height:1.15}
-.caption small{color:#d6ffee;margin-bottom:5px;letter-spacing:.02em;font-weight:600}
-.caption svg{background:var(--mint);color:var(--ink);border-radius:50%;width:42px;height:42px;padding:10px;rotate:-42deg}
-.slides{justify-content:center;margin:15px 0 0;gap:18px;font-variant-numeric:tabular-nums;letter-spacing:2px}
-.slides button,.close,.dock button,.dropdown button,.options button,.view,.options span,summary{min-height:44px;min-width:44px}
-.slides button{position:relative;padding:10px}
+header nav{border-bottom:1px solid #ffffff24}
+
+.cover button:first-child:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--light,50% 50%),#fffff52b,transparent 55%);opacity:0;transition:opacity .25s}
+
+.close,.dock button,.dropdown button,.options button,.view,.options span,summary{min-height:44px;min-width:44px}
+
 main.wrap{scroll-margin-top:16px}
 .bar{box-shadow:0 12px 32px #052c2417;border-color:#dfe9df}
 .bar .dropdown+.dropdown{border-left:1px solid #dce7de;padding-left:4px}
@@ -42,70 +23,33 @@ article{background:white;box-shadow:0 6px 24px #1034290a}
 .close{position:sticky;top:8px;z-index:2;box-shadow:0 2px 10px #082e2820}
 button:focus-visible,summary:focus-visible{outline:3px solid #12866b;outline-offset:2px}
 header button:focus-visible{outline-color:#d2ffb9}
-@keyframes turn{from{transform:perspective(950px) rotateY(-18deg) translateX(10%) scale(1.18);opacity:.35}}
+
 @media(hover:hover){
- .stage:hover .postcard:after,.cover button:first-child:hover:after{opacity:1}
+.cover button:first-child:hover:after{opacity:1}
  .cover:hover button:first-child{transform:rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg)) scale(1.09)}
 }
-@media(max-width:1000px){
- .spotlight{width:53%}
- .stage{aspect-ratio:1.4}
 
- .caption{padding:48px 12px 12px}
-}
 @media(max-width:760px){
  header nav{padding:12px 0;gap:8px}
- .lead{padding:16px 4px 85px}
- .intro,.spotlight{width:100%}
- .intro h1{font-size:clamp(32px,9vw,50px);margin:8px 0 0}
- .intro br,.browse{display:none}
- .intro em:before{content:' '}
- .spotlight{margin:auto;max-width:440px;padding:24px 7% 0 3%}
- .stage{aspect-ratio:2.08}
- .caption{font-size:17px}
- .caption svg{width:34px;height:34px;padding:7px}
- .slides{margin-top:8px}
- .local{font-size:12px}
+
  .bar .dropdown+.dropdown.budget{border-left:0;padding-left:0}
  .heading{margin-top:24px}
  .grid{gap:14px}
  .dock button{min-height:44px}
  .bar .pop{min-width:min(200px,78vw)}
 }
-@media(max-width:370px){.stage{aspect-ratio:1.8}.caption small{font-size:12px}.caption{font-size:15px}.local{padding:6px}.view{padding:8px}}
-.motion{color:white;min-height:44px;gap:8px}
-.motion span{width:28px;border-radius:20px;padding:3px;background:#ffffff45}
-.motion span:before{content:'';display:block;border-radius:50%;background:white;width:12px;height:12px;transition:translate .2s}
-.motion[aria-pressed=true] span{background:var(--mint)}
-.motion[aria-pressed=true] span:before{background:var(--ink);translate:10px}
-.motion:hover{color:white;background:#16584c}
-@media(max-width:370px){.motion{font-size:11px;gap:4px}strong{font-size:19px}}
+@media(max-width:370px){.view{padding:8px}}
 
-:root[data-motion=off] *,:root[data-motion=off] *::after,:root[data-motion=off] *::before,:root[data-motion=off] dialog::backdrop,:root[data-motion=off] details::details-content{animation:none!important;transition:none!important}
-:root[data-motion=off] .stack,:root[data-motion=off] .cover button:first-child,:root[data-motion=off] .cover img,:root[data-motion=off] button:active{transform:none!important}
-:root[data-motion=off] .browse svg,:root[data-motion=off] article:hover,:root[data-motion=off] .view svg{translate:none;transform:none}
+@media(max-width:370px){strong{font-size:19px}}
 
 @media(prefers-reduced-motion:reduce){
-:root:not([data-motion=on]) *,:root:not([data-motion=on]) *::after,:root:not([data-motion=on]) *::before,:root:not([data-motion=on]) dialog::backdrop,:root:not([data-motion=on]) details::details-content{animation:none!important;transition:none!important}
-:root:not([data-motion=on]) .stack,:root:not([data-motion=on]) .cover button:first-child,:root:not([data-motion=on]) .cover img,:root:not([data-motion=on]) button:active{transform:none!important}
-:root:not([data-motion=on]) .browse svg,:root:not([data-motion=on]) article:hover,:root:not([data-motion=on]) .view svg{translate:none;transform:none}
+:root *,:root *::after,:root *::before,:root dialog::backdrop,:root details::details-content{animation:none!important;transition:none!important}
+:root .cover button:first-child,:root .cover img,:root button:active{transform:none!important}
+:root article:hover,:root .view svg{translate:none;transform:none}
 }
 
-/* Featured slideshow */
-.progressRail{display:flex;gap:0;margin:10px auto 0;max-width:420px}
-.progressRail button{flex:1;min-width:0;min-height:30px;padding:0 2px;border:0;background:transparent}
-.progressRail button::before{content:"";display:block;height:4px;width:100%;border-radius:8px;background:#ffffff59;transition:background .2s}
-.progressRail button[aria-current]::before,.progressRail button:hover::before{background:#9ef4cf}
-.progressRail button:focus-visible,.slides button:focus-visible{outline-color:white}
-.spotlight .slides{margin-top:0;gap:clamp(5px,1vw,14px);letter-spacing:1px}
-.slides .player{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:88px;font-size:14px}
 .bikeRoute a{display:inline-block;padding:13px 17px;border-radius:24px;background:#075c51;color:white;text-decoration:none;font-weight:600}
 .sheet small a{color:#075c51;text-decoration:underline}
-@media(max-width:390px){
- .spotlight .slides{font-size:12px;letter-spacing:0}
- .slides .player{min-width:68px;padding:6px;gap:2px}
- .slides .player svg{width:13px}
-}
 
 .nearby{display:flex;align-items:center;gap:12px;margin:16px 0;padding:12px 16px;background:#e2f3e9;border-radius:20px;color:#103f34;font-size:14px}
 .nearby>svg{flex:none}
@@ -115,8 +59,5 @@ header button:focus-visible{outline-color:#d2ffb9}
 .galleryLink,.originToggle{margin-top:10px;background:#def4ea}
 .nearby button:hover,.originToggle:hover,.galleryLink:hover{background:#b3eddb}
 @media(max-width:480px){.nearby{padding:12px;gap:6px}.nearby>svg{display:none}.nearby button{padding:8px;font-size:13px}}
-@media(prefers-reduced-motion:no-preference){
- :root:not([data-motion=off]) .postcard img{animation:swapCard .62s var(--curve)}
- @keyframes swapCard{from{transform:translateX(40%) rotate(5deg);opacity:.1}to{transform:translateX(0);opacity:1}}
-}
+
 .bar .dropdown:has(>button[aria-expanded=true]){z-index:6}

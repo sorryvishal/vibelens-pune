@@ -38,13 +38,10 @@ export class ApiError extends Error{
   constructor(public status:number){super('Request failed: '+status)}
 }
 
-export const photos: Record<string,{src:string,author:string,file:string,license:string}> = {
+export const photos: Record<string,{src:string,author:string,file:string,license:string,year?:number}> = {
+ 'Roopali Restaurant':{src:'/roopali.jpg',author:'Spandanbhatt94',file:'Roopali_Restaurant,_FC_Road.JPG',license:'3.0',year:2012},
  'Cafe Goodluck':{src:'/goodluck.jpg',author:'Djknusper',file:'Coffee_Good_Luck_in_Pune_(2025).jpg',license:'4.0'},
  'Vaishali':{src:'/vaishali.jpg',author:'Spandanbhatt94',file:'Vaishali_Restaurant,_FC_Road.JPG',license:'3.0'}
-}
-export function photo(v: Venue) {
-  if(photos[v.name])return photos[v.name].src
-  return ['movie','hangout','cafe'].includes(v.category)?'/'+v.category+'.svg':'/food.svg'
 }
 export function date(value: string, time = false) {
   return new Date(value).toLocaleString('en-IN', {

@@ -20,7 +20,16 @@ graphify-out/
 .codex/
 .claude/
 *.png
+!docs/desktop.png
+!docs/mobile.png
+AGENTS.md
+CLAUDE.md
+*.apk
+*.jks
+*.keystore
+*.p12
 *.jpg
+!frontend/public/roopali.jpg
 *.webp
 .vscode/
 .DS_Store

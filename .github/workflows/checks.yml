@@ -16,6 +16,8 @@ jobs:
       - run: npm ci --prefix frontend
       - run: npm run lint
       - run: node frontend/tests/budget.mjs
+      - run: node frontend/tests/nearby.mjs
+      - run: node frontend/tests/outing.mjs
       - run: node --test deploy/gateway.test.mjs
       - run: npm --prefix frontend run build -- --mode pilot
       - run: cargo check --manifest-path backend/Cargo.toml --locked

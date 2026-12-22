@@ -36,7 +36,7 @@ try{
  if(!catalog.ok)throw Error('Start the local API first')
  const venues=await catalog.json()
  if(!venues.length)throw Error('The local catalog is empty')
- const paths=['/',...files,'/api/venues','/api/venues/'+venues[0].id,'/goodluck.jpg','/vaishali.jpg','/cafe.svg']
+ const paths=['/',...files,'/api/venues','/api/venues/'+venues[0].id,'/goodluck.jpg','/vaishali.jpg','/roopali.jpg','/pin.svg']
  const sizes=await Promise.all(paths.map(get))
  console.log('Warm-up bytes',Object.fromEntries(paths.map((p,i)=>[p,sizes[i]])))
  const root='http://127.0.0.1:'+port
