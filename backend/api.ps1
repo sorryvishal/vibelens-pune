@@ -1,4 +1,4 @@
-param([ValidateSet('run','test','build','webtest','stress','site')][string]$Action='run')
+param([ValidateSet('run','test','build','webtest','stress','site','auth')][string]$Action='run')
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'VibeLens'
 $keys = 'VIBELENS_PROXY_TOKEN','Path','PGPASSFILE','CARGO_TARGET_DIR','VIBELENS_DB_PASSWORD','VIBELENS_DB','VIBELENS_PORT'
@@ -8,7 +8,7 @@ Push-Location $PSScriptRoot
 try {
     $tools = Join-Path $root 'build-tools\mingw64\bin'
     $env:Path = "$tools;$HOME\.cargo\bin;$root\pgsql\bin;$env:Path"
-    $env:CARGO_TARGET_DIR = Join-Path $root 'pilot-target'
+    $env:CARGO_TARGET_DIR = if ($Action -in 'site','run') { Join-Path $root 'pilot-target' } else { Join-Path $root 'phase1-target' }
     cargo build --locked -j 4
     if ($LASTEXITCODE) { throw 'API build failed' }
     if ($Action -eq 'build') { return }
@@ -30,9 +30,18 @@ try {
         $env:VIBELENS_PROXY_TOKEN = [Guid]::NewGuid().ToString('N')
     }
     $exe = Join-Path $env:CARGO_TARGET_DIR 'debug\vibelens-api.exe'
-    if ($Action -eq 'stress') {
+    if ($Action -eq 'auth') {
+        node tests/api.mjs $exe --auth
+    } elseif ($Action -eq 'stress') {
+        npm.cmd --prefix ../frontend run build -- --mode pilot --outDir dist-pilot
+        if ($LASTEXITCODE) { throw 'Isolated pilot build failed' }
         node tests/api.mjs $exe --stress
     } elseif ($Action -eq 'webtest') {
+        try {
+            $env:VL_TEST_BUILD='1'
+            npm.cmd --prefix ../frontend run build
+            if ($LASTEXITCODE) { throw 'Isolated website build failed' }
+        } finally { Remove-Item Env:VL_TEST_BUILD -ErrorAction SilentlyContinue }
         node tests/api.mjs $exe --web
     } elseif ($Action -eq 'test') {
         node tests/api.mjs $exe

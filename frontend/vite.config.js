@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite'
+import {accountProxy} from '../deploy/account.mjs'
 import react from '@vitejs/plugin-react'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -21,6 +22,7 @@ function install(server){
    res.end(JSON.stringify({error}))
   }
   const host='127.0.0.1:'+req.socket.localPort
+  if(req.url.startsWith('/api/account/'))return accountProxy(req,res,'http://'+host,target,token)
   const h=req.headers
   const post=req.method==='POST'
   if(h.host!==host || h['sec-fetch-site']!=='same-origin' ||
@@ -64,10 +66,11 @@ const local = {
 }
 export default defineConfig(({mode,command})=>{
  const dir=new URL('./private-photos/',import.meta.url)
- const files=mode!=='pilot'&&existsSync(dir)
+ const files=mode!=='pilot'&&!process.env.VL_TEST_BUILD&&!process.env.VL_TEST_API&&existsSync(dir)
   ?readdirSync(dir).filter(name=>/^(?:[3-9]|1[0-4])\.(jpg|png|webp)$/.test(name)):[]
  const localPhotos=Object.fromEntries(files.map(name=>[name.split('.')[0],'/private-photos/'+name]))
  return {
+  build:process.env.VL_TEST_BUILD?{outDir:'dist-test'}:{},
   define:{'import.meta.env.LOCAL_PHOTOS':JSON.stringify(localPhotos)},
   plugins:[react(),{name:'local-api',configureServer:install,configurePreviewServer:install},
    {name:'private-venue-preview',generateBundle(){

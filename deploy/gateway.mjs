@@ -46,7 +46,8 @@ function listing({id,name,area,category,address,avg_spend_inr,nearest_bus_stop,s
  return {id,name,area,category,address,avg_spend_inr,nearest_bus_stop,source,last_checked_at,weekly_hours,hours_checked_at}
 }
 
-export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=console.error,{trustProxy=false,logLatency}={}){
+import {accountProxy} from './account.mjs'
+export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=console.error,{trustProxy=false,logLatency,dist='dist'}={}){
  if(!host||!token)throw Error('Missing service configuration')
  let catalog,expires=0,pending
  // A deployment has a fixed dist directory. Share reads across simultaneous visitors.
@@ -71,7 +72,7 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
  const assets=new Map()
  function asset(file){
   if(!assets.has(file)){
-   const load=readFile('dist'+file).then(data=>representation(data,!file.endsWith('.jpg')))
+   const load=readFile(dist+file).then(data=>representation(data,!file.endsWith('.jpg')))
     .catch(error=>{assets.delete(file);throw error})
    assets.set(file,load)
   }
@@ -119,6 +120,7 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
   try{
    const path=req.url
+   if(path.startsWith('/api/account/'))return accountProxy(req,res,'https://'+host,upstream,token,trustProxy)
    const post=req.method==='POST'
    const check=/^\/api\/venues\/[1-9]\d{0,17}\/checkins$/.test(path)
    const room=/^\/api\/rooms\/[a-f0-9]{32}$/.test(path)

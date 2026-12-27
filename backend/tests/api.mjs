@@ -14,10 +14,10 @@ function sql(statement, admin = false) {
 }
 
 let server, origin, checks = 0
-async function start() {
+async function start(mode='capture') {
   server = spawn(process.argv[2], [], {
     windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'],
-    env: {...process.env, VIBELENS_DB: db, VIBELENS_PORT: '0'}
+    env: {...process.env, VIBELENS_HOSTED:'0', VL_MAIL_MODE:mode, VIBELENS_DB: db, VIBELENS_PORT: '0'}
   })
   const lines = createInterface({input: server.stdout})
   const timer = setTimeout(() => server.kill(), 15000)
@@ -52,7 +52,7 @@ async function request(path, expected = 200, body) {
 sql('CREATE DATABASE ' + db + ' OWNER vibelens', true)
 try {
   await start()
-  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations WHERE success'), '5')
+  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations WHERE success'), '7')
   for(const [headers,status] of [[{},401],[{Authorization:'Bearer wrong'},401],
     [{Authorization:'Bearer '+process.env.VIBELENS_PROXY_TOKEN,Origin:'null'},403]]){
     const blocked=await fetch(origin+'/api/venues',{headers})
@@ -63,7 +63,22 @@ try {
   assert.deepEqual(await request('health'), {status:'ok'})
   assert.deepEqual(await request('venues'), [])
   const stress=process.argv.includes('--stress')
-  if (stress || process.argv.includes('--web')) {
+  if(process.argv.includes('--auth')){
+    const {suite}=await import('./auth.mjs')
+    await suite(origin,sql,request)
+    await stop()
+    await start('disabled')
+    const caps=await request('account/me',200,{})
+    assert.equal(caps.mail,false)
+    assert.equal(caps.google,false)
+    for(const action of ['register','resend','forgot']){
+      const result=await request('account/'+action,503,{email:'disabled@example.org'})
+      assert.match(result.error,/unavailable/)
+    }
+    assert.equal(sql('SELECT count(*) FROM users'),'0')
+    assert.deepEqual(await request('venues'),[])
+    console.log('Disabled mail rejects requests without creating users. Guest reads still work.')
+  } else if (stress || process.argv.includes('--web')) {
     const {readFileSync} = await import('node:fs')
     sql(readFileSync('seeds/pune.sql','utf8'))
     sql(readFileSync('seeds/pune.sql','utf8'))
@@ -141,7 +156,7 @@ try {
   const recent = (await request('venues/1')).observations
   assert.equal(recent.length,20)
   assert.equal(recent[0].note,'20')
-  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations'), '5')
+  assert.equal(sql('SELECT count(*) FROM _sqlx_migrations'), '7')
   sql('ALTER DATABASE ' + db + ' ALLOW_CONNECTIONS false',true)
   sql("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='" + db + "'",true)
   assert.deepEqual(await request('health',503),{error:'Database unavailable'})

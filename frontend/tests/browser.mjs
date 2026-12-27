@@ -1,6 +1,6 @@
 import {preview} from 'vite'
 if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.VL_TEST_API)) throw Error('Use api.ps1 webtest')
-const server=await preview({preview:{port:4193}})
+const server=await preview({build:{outDir:'dist-test'},preview:{port:4193}})
 const local='http://127.0.0.1:4193/'
 import fs from 'node:fs/promises'
 import { spawn } from 'node:child_process'
@@ -52,7 +52,8 @@ const fill=async (selector,value)=>{
 }
 const width=async(w,h)=>{await call('Emulation.setDeviceMetricsOverride',{width:w,height:h,mobile:w<600,deviceScaleFactor:1});await delay(160)}
 const fits=async()=>assert(await js('document.documentElement.scrollWidth<=innerWidth && [...document.querySelectorAll("dialog")].every(d=>d.scrollWidth<=d.clientWidth)'))
-const shot=async name=>{await delay(370);await fs.writeFile('../'+name+'.png',Buffer.from((await call('Page.captureScreenshot')).data,'base64'))}
+await fs.mkdir('test-output',{recursive:true})
+const shot=async name=>{await delay(370);await fs.writeFile('test-output/'+name+'.png',Buffer.from((await call('Page.captureScreenshot')).data,'base64'))}
 for(const opts of [{},{method:'POST',headers:{Origin:'null','Content-Type':'application/json'},body:'{}'}]){
  const denied=await fetch(local+'api/venues',opts)
  assert.equal(denied.status,403)
@@ -80,8 +81,7 @@ await fits();await shot('Sunset')
 assert.equal(await js('document.querySelectorAll(".tiles .storyOpen,.placeRows .storyOpen").length'),15)
 assert.equal(await js('new Set([...document.querySelectorAll("#picks [data-place]")].map(e=>e.dataset.place)).size'),15)
 assert.deepEqual(await js('[...document.querySelectorAll(".tiles .storyOpen")].map(e=>e.dataset.category)'),['food','cafe','movie'])
-const localImages=await fs.readdir('dist/private-photos').catch(()=>[])
-assert.equal(await js('document.querySelectorAll("#picks img").length'),3+localImages.filter(f=>parseInt(f)>=3).length)
+assert.equal(await js('document.querySelectorAll("#picks img").length'),3)
 assert(await js('[...document.querySelectorAll(".tiles img")].every(i=>i.loading==="eager") && [...document.querySelectorAll(".placeRows img")].every(i=>i.loading==="lazy")'))
 assert(!requests.some(r=>r.url.includes('/assets/nearby-')))
 await checkImages('#picks img')
@@ -409,6 +409,62 @@ await fill('[name=nickname]','Friend');await fill('.compact input[inputmode=nume
 await tap('.compact button');await expectText('Group limit')
 await tap('.vote button');await expectText('1 vote');await fits()
 assert(await js('location.pathname.startsWith("/plan/")'))
+// Account interaction stays on the invitation, including dismissal and login.
+const roomPath=await js('location.pathname')
+await tap('.syncAction')
+await expectText('Forgot password?')
+await click('Not now');await delay(180)
+assert.equal(await js('location.pathname'),roomPath)
+await tap('.syncAction');await expectText('Forgot password?')
+await click('Create account')
+const email='browser@example.org'
+await fill('.account input[name=email]',email)
+await tap('.account form button')
+await expectText('check your inbox')
+const capture=await fetch(process.env.VL_TEST_API+'/api/account/capture',{method:'POST',
+ headers:{authorization:'Bearer '+process.env.VIBELENS_PROXY_TOKEN,'content-type':'application/json'},body:JSON.stringify({email})})
+const link=(await capture.json()).message.split('\n').at(-1)
+assert(link.startsWith(local+'#verify='))
+const password=crypto.randomUUID()
+const original=sessionId
+const extra=await call('Target.createTarget',{url:'about:blank'})
+sessionId=(await call('Target.attachToTarget',{targetId:extra.targetId,flatten:true})).sessionId
+await call('Page.navigate',{url:link})
+await expectText('Verify email and set password')
+await fill('.account input[name=password]',password)
+await tap('.account form button')
+await expectText('Email verified')
+assert(!await js('location.href.includes("verify=")'))
+sessionId=original
+await call('Target.closeTarget',{targetId:extra.targetId})
+await fill('.account input[name=email]',email)
+await fill('.account input[name=password]',password)
+await tap('.account form button')
+await expectText('Choose what to keep')
+assert(!await js('document.cookie.includes("__Host-vl")'))
+await width(360,720);await fits()
+await click('Merge and sync');await delay(300)
+assert.equal(await js('location.pathname'),roomPath)
+await expectText('1 vote')
+await width(1024,844)
+await tap('.syncAction');await expectText('Sign out')
+await click('Sign out');await expectText('Signed out.')
+await click('Forgot password?')
+await fill('.account input[name=email]',email)
+await tap('.account form button')
+await expectText('check your inbox')
+const recovery=await fetch(process.env.VL_TEST_API+'/api/account/capture',{method:'POST',
+ headers:{authorization:'Bearer '+process.env.VIBELENS_PROXY_TOKEN,'content-type':'application/json'},body:JSON.stringify({email})})
+const resetLink=(await recovery.json()).message.split('\n').at(-1)
+assert(resetLink.startsWith(local+'#reset='))
+await call('Page.navigate',{url:resetLink})
+await expectText('Reset password')
+await fill('.account input[name=password]',crypto.randomUUID())
+await tap('.account form button')
+await expectText('Password reset.')
+await click('Not now');await delay(200)
+assert.equal(await js('location.pathname'),roomPath)
+await expectText('1 vote')
 await tap('.close');await delay(150)
 await click('Light mode');await click('Dark mode');await fits();await width(390,850);await shot('Dark-test')
 await width(1024,844)

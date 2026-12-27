@@ -5,7 +5,7 @@ import {estimate,rupees} from './budget'
 import {amount} from './outing'
 
 type Member={nickname:string,budget:number,area:string,category:string,vibe:string,vote:number|null}
-type Room={title:string,expires:string,members:Member[]}
+type Room={access?:'view'|'join',viewCode?:string,title:string,expires:string,members:Member[]}
 function identity(code:string){
  const name='vl:member:'+code
  try{
@@ -21,7 +21,7 @@ function message(e:unknown){
  if(status===422)return 'Check your entries and the latest group choices. Your update was not saved.'
  return status===404?'Invite expired or unavailable.':status===409?'Room full.':status===429?'Too many updates. Try again later.':'Unable to connect. Please retry.'
 }
-export function Friends({venues,code,enter,fares,renderFare}:{fares:Record<number,string>,renderFare:(id:number)=>ReactNode,venues:Venue[],code:string,enter:(code:string)=>void}){
+export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNode,fares:Record<number,string>,renderFare:(id:number)=>ReactNode,venues:Venue[],code:string,enter:(code:string)=>void}){
  const [expanded,expand]=useState(false)
  const [room,set]=useState<Room>(),[error,warn]=useState(''),[busy,wait]=useState(false)
  const [budget,cost]=useState(''),[mine,remember]=useState<Member>(),[revision,refresh]=useState(0)
@@ -83,10 +83,13 @@ export function Friends({venues,code,enter,fares,renderFare}:{fares:Record<numbe
  <small>Anyone with the invite link can see the room and join. Use nicknames only. Rooms expire in 48 hours.</small>
  <button className="primary" disabled={busy}>Create invite</button></form>:!room?
  readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status">Opening room…</p>:<>
+ {sync}
  <small>Expires {date(room.expires,true)} IST · Up to 20 friends</small>
- <Copy label="Copy invite link" text={location.origin+'/plan/'+code}/>
+ <Copy label={room.access==='view'?'Copy view-only link':'Copy invite link'} text={location.origin+'/plan/'+code}/>
+ {room.viewCode&&<Copy label="Copy view-only link" text={location.origin+'/plan/'+room.viewCode}/>}
+ <p>{room.access==='view'?'View only. You cannot join or vote.':'Invitees can join and edit their own choices in this tab. View-only links allow reading only.'}</p>
  <p>Anyone with the link can see names, budgets, preferences and votes. Use a nickname.</p>
- <form className="compact" onSubmit={e=>{
+ {room.access!=='view'&&<form className="compact" onSubmit={e=>{
   e.preventDefault()
   const f=new FormData(e.currentTarget)
   const area=String(f.get('area')),category=String(f.get('category'))
@@ -101,7 +104,7 @@ export function Friends({venues,code,enter,fares,renderFare}:{fares:Record<numbe
  <label>Category<select name="category"><option value="">Any</option><option value="cafe">Café</option><option value="food">Food</option><option value="movie">Cinema</option></select></label>
  <label>Preferred atmosphere<select name="vibe"><option value="">Any</option><option>Quiet</option><option>Lively</option><option>Loud</option></select></label>
  {mine?.vote!=null&&<small>Updating preferences clears your vote if the place no longer fits.</small>}
- <button className="primary" disabled={busy}>{mine?'Update preferences':'Join plan'}</button></form>
+ <button className="primary" disabled={busy}>{mine?'Update preferences':'Join plan'}</button></form>}
  {people.length>0&&<><h3>Group limit · {money(limit)} each</h3>
  {people.map((m,i)=><p key={i}>{m.nickname} · {money(m.budget)} {[m.area,m.category,m.vibe].filter(Boolean).join(' · ')}</p>)}
  <small>{vibes.length>1?'Mixed atmosphere preferences. ':vibes.length?'Preferred atmosphere: '+vibes[0]+'. ':''}These options use area, category and venue price. Atmosphere and other people’s fares are unknown. Places without prices are excluded.</small>

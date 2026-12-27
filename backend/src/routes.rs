@@ -29,8 +29,10 @@ async fn guard(
     response
 }
 
-pub fn router(pool: PgPool, token: String) -> Router {
+pub fn router(pool: PgPool, token: String, config: crate::auth::Config) -> Router {
     Router::new()
+        .route("/api/account/{action}",post(crate::auth::handle))
+        .layer(axum::Extension(config.clone()))
         .route("/api/health", get(health))
         .route("/api/venues/{id}/checkins", get(social::reports).post(social::report))
         .route("/api/rooms", post(social::create))
@@ -39,6 +41,7 @@ pub fn router(pool: PgPool, token: String) -> Router {
         .route("/api/venues", get(list))
         .route("/api/venues/{id}", get(detail))
         .route("/api/venues/{id}/observations", post(observe))
+        .layer(axum::Extension(config.enabled))
         .layer(DefaultBodyLimit::max(8192))
         .layer(middleware::map_response(json_errors))
         .layer(middleware::from_fn_with_state(format!("Bearer {token}"), guard))

@@ -1,3 +1,5 @@
+import {Account} from './Account'
+import {emailLink,readLink,rememberView,resumeView} from './auth'
 import {refreshListing} from './venues'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 
@@ -40,7 +42,7 @@ const paths = {
 function Icon({name}:{name:keyof typeof paths}){
  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>
 }
-function Modal({close,children}:{close:()=>void,children:ReactNode}){
+function Modal({close,children,label='title'}:{close:()=>void,children:ReactNode,label?:string}){
  const dialog=useRef<HTMLDialogElement>(null)
  useLayoutEffect(()=>{
   const opener=document.activeElement
@@ -57,7 +59,7 @@ function Modal({close,children}:{close:()=>void,children:ReactNode}){
   el.classList.add('leaving')
   Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(close)
  }
- return <dialog ref={dialog} aria-labelledby="title" onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
+ return <dialog ref={dialog} aria-labelledby={label} onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
   <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}><Icon name="clear"/></button>{children}</div>
  </dialog>
 }
@@ -347,8 +349,18 @@ function restore(){
 }
 
 export default function App(){
+ const [accountOpen,openAccount]=useState(!!emailLink)
+ const [entry,setEntry]=useState(emailLink)
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:760px)').matches)
- const [query,search]=useState('')
+ const [query,search]=useState(resumeView?.query??'')
+ useEffect(()=>{
+  function handleLink(){
+   const match=readLink()
+   if(match){setEntry(match);openAccount(true)}
+  }
+  window.addEventListener('hashchange',handleLink)
+  return ()=>window.removeEventListener('hashchange',handleLink)
+ },[])
  const [choosing,choose]=useState(false)
  useEffect(()=>{
   const media=matchMedia('(max-width:760px)')
@@ -361,7 +373,7 @@ export default function App(){
  const [initial]=useState(restore)
  const [storageFailed,warn]=useState(false)
  const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
- const [start]=useState(()=>initialPlan(location.search))
+ const [start]=useState(()=>initialPlan(resumeView?.search??location.search))
  const [selected,select]=useState<number[]>(start.ids),[comparing,compare]=useState(false)
  const [code,room]=useState(location.pathname.match(/^\/plan\/([a-f0-9]{32})$/)?.[1]||'')
  const [friends,invite]=useState(!!code)
@@ -382,7 +394,7 @@ export default function App(){
  useEffect(()=>{const id=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(id)},[])
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
  const [plan,update]=useState<Plan>(start.plan),[editing,edit]=useState(false),[place,view]=useState<Venue>()
- const [saved,setSaved]=useState<number[]>(initial.saved),[only,showSaved]=useState(false)
+ const [saved,setSaved]=useState<number[]>(initial.saved),[only,showSaved]=useState(resumeView?.saved??false)
  const [revision,renew]=useState(0);const [fares,setFares]=useState<Record<number,string>>(initial.fares),[sort,sortBy]=useState('Featured')
  function persist(nextSaved:number[],nextFares:Record<number,string>){
   try{
@@ -486,6 +498,8 @@ export default function App(){
  const friendsCard=<button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
  const [first,second]=totals
  const difference=first?.total!=null&&second?.total!=null?first.total-second.total:null
+ const syncButton=<button className="syncAction" onClick={()=>openAccount(true)}>Sync across devices</button>
+ const closeAccount=()=>{openAccount(false);setEntry(null)}
  const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
  return <>
  {home?<main className="sunset">
@@ -559,6 +573,7 @@ export default function App(){
    <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>{update({...plan,area});search('')}}>
     <Icon name="pin"/>{plan.area||'Pune city'}</Dropdown></div>
   <h1>{only?'Saved places':choosing?'Choose two places':'Explore Pune'}</h1>
+  {only&&syncButton}
   <div className="mSearch"><label><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
    <button className="mFilter" aria-label="Edit plan and settings" onClick={()=>edit(true)}><Icon name="tune"/></button></div>
   <div className="mTabs" role="group" aria-label="Category">
@@ -612,6 +627,7 @@ export default function App(){
   </div>
   <label className="exploreSearch"><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
   <div className="extras"><button onClick={()=>invite(true)}>Plan with friends</button>
+   {only&&syncButton}
    <Copy label="Copy plan link" text={location.origin+link}/>
    <button aria-pressed={dark} onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
    <ClearStorage clear={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
@@ -653,7 +669,7 @@ export default function App(){
  </main>
  {picked.length>0&&<div className="compareBar"><button onClick={()=>select([])}>Clear</button><button className="primary" disabled={picked.length!==2} onClick={()=>compare(true)}>Compare ({picked.length}/2)</button></div>}
  </>}
- {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} venues={all} code={code} enter={room} fares={fares} renderFare={id=><Fare value={fares[id]??''} onApply={s=>change({...fares,[id]:s})}/>}/></Modal>}
+ {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} sync={syncButton} venues={all} code={code} enter={room} fares={fares} renderFare={id=><Fare value={fares[id]??''} onApply={s=>change({...fares,[id]:s})}/>}/></Modal>}
  {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
  {totals.length===2&&<p className="compareNote" aria-live="polite">{difference===null?'Check venue prices and add both round-trip fares to compare totals.':difference===0?'Both outings cost the same per person.':(difference<0?first:second).v.name+' costs '+money(Math.abs(difference))+' less per person including travel.'}</p>}
  <div className="duo">{totals.map(({v,total,status})=><section key={v.id}>
@@ -682,5 +698,10 @@ export default function App(){
    <button disabled={!selected.includes(place.id)&&selected.length===2} onClick={()=>togglePick(place.id)}>{selected.includes(place.id)?'Remove from comparison':'+ Compare'}</button>
   </div>}
  </Place></Modal>}
+ {accountOpen&&<Modal close={closeAccount} label="accountTitle">
+  <Account key={entry?.[1]||'sync'} remember={()=>rememberView(only,query,link)} link={entry} close={closeAccount} guest={{saved,fares,plan,ids:selected}}
+   names={new Map(all.map(v=>[v.id,v.name]))}
+   apply={s=>{setSaved(s.saved);setFares(s.fares);update(s.plan);select(s.ids);persist(s.saved,s.fares)}}/>
+ </Modal>}
  </>
 }

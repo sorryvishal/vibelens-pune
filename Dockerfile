@@ -2,6 +2,7 @@ FROM node:24-bookworm-slim AS ui
 WORKDIR /ui
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
+COPY deploy/account.mjs /deploy/account.mjs
 COPY frontend/ ./
 RUN npm run build -- --mode pilot
 
@@ -15,6 +16,6 @@ WORKDIR /app
 COPY --from=ui /ui/dist ./dist
 COPY --from=api /api/target/release/vibelens-api ./
 COPY backend/migrations ./migrations
-COPY deploy/server.mjs deploy/gateway.mjs ./
+COPY deploy/server.mjs deploy/gateway.mjs deploy/account.mjs ./
 USER node
 CMD ["node","server.mjs"]

@@ -12,5 +12,6 @@
 !backend/migrations/**
 !backend/seeds/pune.sql
 !deploy/
+!deploy/account.mjs
 !deploy/server.mjs
 !deploy/gateway.mjs

@@ -1,4 +1,5 @@
 mod routes;
+mod auth;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use std::{env, path::Path, time::Duration};
@@ -43,16 +44,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             format!("PostgreSQL startup: {reason}")
         })?;
     let migrations = Path::new(if cloud { "." } else { env!("CARGO_MANIFEST_DIR") }).join("migrations");
-    sqlx::migrate::Migrator::new(migrations).await
-        .map_err(|_| "Unable to load migrations")?
-        .run(&pool).await.map_err(|_| "PostgreSQL migration failed")?;
+    let isolated = !cloud && database.strip_prefix("vibelens_test_").is_some_and(|id| id.len()==32 && id.bytes().all(|c| c.is_ascii_hexdigit()));
+    if isolated {
+        sqlx::migrate::Migrator::new(migrations).await
+            .map_err(|_| "Unable to load migrations")?
+            .run(&pool).await.map_err(|_| "PostgreSQL migration failed")?;
+    }
+    let accounts:bool=sqlx::query_scalar("SELECT to_regclass('account_data') IS NOT NULL AND to_regclass('sessions') IS NOT NULL").fetch_one(&pool).await?;
     if cloud {
         sqlx::raw_sql(include_str!("../seeds/pune.sql")).execute(&pool).await
             .map_err(|_| "Venue seed failed")?;
     }
+    let auth=auth::Config::new(accounts,isolated);
     let cleanup=pool.clone();
     tokio::spawn(async move {
         loop {
+            if accounts {
+                for query in ["DELETE FROM sessions WHERE expires_at<=now()", "DELETE FROM account_tokens WHERE expires_at<=now()", "DELETE FROM auth_rate_limits WHERE expires_at<=now()"] {
+                    if sqlx::query(query).execute(&cleanup).await.is_err(){ eprintln!("Account cleanup failed"); }
+                }
+            }
             for statement in ["DELETE FROM plan_rooms WHERE expires_at<=now()", "DELETE FROM public_checkins WHERE reported_at<now()-interval '30 days'"] {
                 if sqlx::query(statement).execute(&cleanup).await.is_err(){eprintln!("Scheduled cleanup failed");}
             }
@@ -60,6 +71,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     println!("VibeLens ready at http://{}", listener.local_addr()?);
-    axum::serve(listener, routes::router(pool, token)).await?;
+    axum::serve(listener, routes::router(pool, token, auth)).await?;
     Ok(())
 }

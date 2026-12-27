@@ -9,7 +9,8 @@ import assert from 'node:assert/strict'
 // Fixed loopback-only workload. Use the running local API, never a hosted endpoint.
 process.chdir(fileURLToPath(new URL('../frontend/',import.meta.url)))
 const token=process.env.VIBELENS_PROXY_TOKEN||readFileSync(join(process.env.LOCALAPPDATA,'VibeLens/private-db/proxy-token'),'utf8').trim()
-const html=readFileSync('dist/index.html','utf8')
+const dist=process.env.VL_TEST_API?'dist-pilot':'dist'
+const html=readFileSync(dist+'/index.html','utf8')
 const files=html.match(/\/assets\/[\w-]+\.(?:js|css)/g)
 if(!files?.length)throw Error('Build the pilot before testing')
 let serve
@@ -18,7 +19,7 @@ await once(server,'listening')
 const port=server.address().port
 const origin=process.env.VL_TEST_API||'http://127.0.0.1:8787'
 if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Loopback only')
-serve=gateway('127.0.0.1:'+port,token,origin)
+serve=gateway('127.0.0.1:'+port,token,origin,undefined,{dist})
 const agent=new Agent({keepAlive:true,maxSockets:48})
 function get(path){
  return new Promise((resolve,reject)=>{

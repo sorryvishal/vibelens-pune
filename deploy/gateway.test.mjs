@@ -5,6 +5,41 @@ import {once} from 'node:events'
 import {randomBytes} from 'node:crypto'
 import {gateway} from './gateway.mjs'
 
+test('account origin, CSRF, service and browser credentials stay separate',async t=>{
+ const start=async handler=>{
+  const server=createServer(handler).listen(0,'127.0.0.1')
+  t.after(()=>server.close())
+  await once(server,'listening')
+  return '127.0.0.1:'+server.address().port
+ }
+ const service=randomBytes(32).toString('hex'),session=randomBytes(32).toString('hex')
+ let calls=0
+ const api=await start((req,res)=>{
+  calls++
+  assert.equal(req.headers.authorization,'Bearer '+service)
+  assert.equal(req.headers['x-vl-session'],session)
+  assert.equal(req.headers.cookie,undefined)
+  assert.equal(req.headers.origin,undefined)
+  res.setHeader('Set-Cookie','__Host-vl='+session+'; Path=/; HttpOnly; Secure; SameSite=Lax')
+  res.end('{}')
+ })
+ let handle
+ const host=await start((req,res)=>handle(req,res))
+ handle=gateway(host,service,'http://'+api)
+ const send=(change={},action='me')=>fetch('http://'+host+'/api/account/'+action,{
+  method:'POST',body:'{}',headers:{origin:'https://'+host,'sec-fetch-site':'same-origin','x-vl-action':'account',
+   'content-type':'application/json',cookie:'other=discard; __Host-vl='+session,authorization:'Bearer browser','x-vl-session':'discard',...change}})
+ for(const headers of [{origin:'null'},{'x-vl-action':'no'},{'sec-fetch-site':'cross-site'},{'content-type':'text/plain'}])
+  assert.equal((await send(headers)).status,403)
+ assert.equal((await send({},'capture')).status,404)
+ assert.equal((await send({},'google')).status,404)
+ const response=await send()
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('set-cookie'),/HttpOnly; Secure; SameSite=Lax/)
+ assert.equal(response.headers.get('cache-control'),'no-store')
+ assert.equal(calls,1)
+})
+
 test('public catalog, private reviews, restricted paths and write protection',async t=>{
  const start=async handler=>{
   const server=createServer(handler).listen(0,'127.0.0.1')

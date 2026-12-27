@@ -2,6 +2,10 @@ node_modules/
 target/
 dist/
 .env*
+!.env.example
+frontend/test-output/
+frontend/dist-test/
+frontend/dist-pilot/
 *.local
 *.pem
 *.key
