@@ -22,6 +22,20 @@ function label(time:string){
  return (Number(h)%12||12)+':'+m+(Number(h)>=12?' pm':' am')
 }
 export function hours(v:Venue,now=Date.now()){
+ const checked=Date.parse(v.hours_checked_at??'')
+ if(!Number.isFinite(checked)||checked>now)return 'Hours unknown'
+ // Published FC Road opening times differ by an hour.
+ if(v.source==='https://www.district.in/dining/pune/wadeshwar-fc-road'&&
+    checked===Date.parse('2026-12-26T20:20:00+05:30')&&ist(now).getUTCHours()===7)return 'Hours unknown'
+ const text=schedule(v,now)
+ if(text==='Hours unknown')return text
+ if(today(checked)===today(now))return text
+ return text.startsWith('Open until')?text.replace('Open until','Scheduled until'):'Outside regular hours'
+}
+export function scheduledNow(v:Venue,now:number){
+ return /^(Open|Scheduled) until /.test(hours(v,now))
+}
+function schedule(v:Venue,now:number){
  const week=v.weekly_hours
  if(!week||week.length!==7)return 'Hours unknown'
  const clock=ist(now),day=clock.getUTCDay(),time=clock.getUTCHours()*60+clock.getUTCMinutes()
@@ -42,13 +56,14 @@ export function bucket(ms:number){
  return ([0,6].includes(d.getUTCDay())?'Weekend':'Weekday')+' '+(h<6?'night':h<12?'morning':h<17?'afternoon':'evening')
 }
 export function summary(reports:Report[],now=Date.now()){
- const same=reports.filter(r=>bucket(Date.parse(r.reported_at))===bucket(now))
+ const same=reports.filter(r=>Date.parse(r.reported_at)<=now&&bucket(Date.parse(r.reported_at))===bucket(now)).sort((a,b)=>Date.parse(b.reported_at)-Date.parse(a.reported_at))
  const recent=same.filter(r=>now-Date.parse(r.reported_at)<7200000)
  const rows=recent.length?recent:same
  if(!rows.length)return 'No report yet'
  const values=(key:'seating'|'conversation')=>new Set(rows.map(r=>r[key]).filter(Boolean))
  const levels=values('seating'),voices=values('conversation')
  const age=Math.max(0,Math.floor((now-Date.parse(rows[0].reported_at))/60000))
- const when=recent.length?'Reported '+age+' min ago':rows.length>=3?'Typical ('+rows.length+' reports)':'Past reports ('+rows.length+')'
+ const days=new Set(rows.map(r=>today(Date.parse(r.reported_at)))).size
+ const when=recent.length?'Reported '+age+' min ago':'Past reports ('+rows.length+' across '+days+(days===1?' day':' days')+')'
  return when+' · '+(levels.size===1?[...levels][0]:'Seating unknown')+(voices.size?' · '+(voices.size===1?[...voices][0]:'Conversation unknown'):'')
 }

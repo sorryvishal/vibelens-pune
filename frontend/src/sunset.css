@@ -159,7 +159,8 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .exploreSearch:focus-within{box-shadow:0 0 18px #41cab567}
 .venueIntro,.compareNote{padding:14px;border-radius:18px;background:#619d991a;margin-block:14px}
 .venueIntro p{margin:10px 0 2px}
-.venueIntro .detailMedia img{margin:0 0 6px;width:100%;max-height:280px;object-fit:cover;border-radius:12px}
+.venueIntro .detailMedia{height:clamp(160px,46vw,280px);border-radius:12px;overflow:hidden;margin-bottom:6px}
+.venueIntro .detailMedia :is(img,.categoryMark){width:100%;height:100%;object-fit:cover}
 .venueIntro small{overflow-wrap:anywhere}
 .sheet .compact{gap:12px}
 [data-theme=dark] .exploreSearch{background:var(--slate)}
@@ -308,3 +309,16 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
  .tiles .story:nth-child(3){animation-delay:90ms}
  @keyframes placeIn{from{opacity:0;transform:translateY(8px)}}
 }
+
+.loadingPlaces>span{display:block;padding:16px 0}
+.loadingPlaces i{display:block;border-radius:20px;background:currentColor;opacity:.09;min-height:clamp(260px,23vw,335px)}
+.loadingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:760px){
+ .loadingPlaces .tiles i{min-height:215px}
+ .loadingPlaces .tiles i:first-child{grid-column:1/-1;min-height:192px}
+ .loadingGrid{grid-template-columns:1fr;gap:12px}
+ .loadingGrid i{min-height:90px}
+}
+
+/* Prevent hidden quick menus from widening a wrapped filter row. */
+.quick .dropdown .pop{left:auto;right:0;width:max-content;max-width:calc(100vw - 24px)}

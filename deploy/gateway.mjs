@@ -1,20 +1,40 @@
+import {isIP} from 'node:net'
 import {readFile} from 'node:fs/promises'
-import {gzip} from 'node:zlib'
+import {gzip,brotliCompress,constants} from 'node:zlib'
 import {promisify} from 'node:util'
 
 const compress=promisify(gzip)
+const brotli=promisify(brotliCompress)
+// Compress only reusable representations, once per asset or catalog refresh.
 async function representation(raw,compressible=true){
- const zipped=compressible&&raw.length>512?await compress(raw):null
- return {raw,zipped}
+ if(!compressible||raw.length<=512)return {raw}
+ const [zipped,br]=await Promise.all([
+  compress(raw),brotli(raw,{params:{[constants.BROTLI_PARAM_QUALITY]:6}})
+ ])
+ return {raw,zipped,br}
 }
-function send(req,res,{raw,zipped}){
+function encoding(header){
+ const quality=new Map()
+ for(const part of (header||'').toLowerCase().split(',')){
+  const [name,q]=part.trim().split(/\s*;\s*q\s*=\s*/)
+  const weight=q===undefined?1:Number(q)
+  quality.set(name,weight>=0&&weight<=1?weight:0)
+ }
+ const fallback=quality.get('*')??0
+ const br=quality.get('br')??fallback
+ const gz=quality.get('gzip')??fallback
+ if((quality.get('identity')??0)>Math.max(br,gz))return
+ if(br>0&&br>=gz)return 'br'
+ if(gz>0)return 'gzip'
+}
+function send(req,res,{raw,zipped,br}){
  let body=raw
  if(zipped){
   res.setHeader('Vary','Accept-Encoding')
-  const gzipOffer=req.headers['accept-encoding']?.split(',').find(s=>/^\s*gzip\s*(;|$)/i.test(s))
-  if(gzipOffer&&!/;\s*q\s*=\s*0(?:\.0*)?\s*$/i.test(gzipOffer)){
-   body=zipped
-   res.setHeader('Content-Encoding','gzip')
+  const codec=encoding(req.headers['accept-encoding'])
+  if(codec){
+   body=codec==='br'?br:zipped
+   res.setHeader('Content-Encoding',codec)
   }
  }
  res.setHeader('Content-Length',body.length)
@@ -26,22 +46,27 @@ function listing({id,name,area,category,address,avg_spend_inr,nearest_bus_stop,s
  return {id,name,area,category,address,avg_spend_inr,nearest_bus_stop,source,last_checked_at,weekly_hours,hours_checked_at}
 }
 
-export function gateway(host,token,upstream='http://127.0.0.1:8787'){
+export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=console.error,{trustProxy=false,logLatency}={}){
  if(!host||!token)throw Error('Missing service configuration')
  let catalog,expires=0,pending
  // A deployment has a fixed dist directory. Share reads across simultaneous visitors.
+ const samples=new Map()
  const limits=new Map()
- function allow(ip,kind){
+ let nextSweep=0
+ function retryAfter(ip,kind){
   const now=Date.now()
-  if(limits.size>5000)for(const [key,entry] of limits)if(entry.until<=now)limits.delete(key)
+  if(limits.size>=5000&&now>=nextSweep){
+   nextSweep=now+30000
+   for(const [key,entry] of limits)if(entry.until<=now)limits.delete(key)
+  }
   const key=kind+ip
   let entry=limits.get(key)
   if(!entry||entry.until<=now){
-   if(limits.size>10000)return false
+   if(limits.size>=10000)return 600
    entry={until:now+600000,count:0}
    limits.set(key,entry)
   }
-  return ++entry.count<=(kind==='join'?40:5)
+  return ++entry.count<=(kind==='join'?40:5)?0:Math.ceil((entry.until-now)/1000)
  }
  const assets=new Map()
  function asset(file){
@@ -67,6 +92,25 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787'){
   return pending
  }
  return async(req,res)=>{
+  const start=performance.now()
+  // Only fixed labels. Never include invite paths, IPs, queries or bodies.
+  res.once('finish',()=>{
+   const route=req.url.startsWith('/api/rooms')?'rooms':req.url.startsWith('/api/venues')?
+    (req.url.endsWith('/checkins')?'checkins':'venues'):req.url==='/healthz'?'health':'static'
+   const durationMs=performance.now()-start
+   if(res.statusCode>=500)logFailure(JSON.stringify({event:'gateway_failure',route,status:res.statusCode,durationMs:Math.round(durationMs)}))
+   if(!logLatency)return
+   const method=req.method==='POST'?'write':'read'
+   const key=method+route
+   if(!samples.has(key))samples.set(key,[])
+   const times=samples.get(key)
+   times.push(durationMs)
+   if(times.length===100){
+    const p95ms=Number(times.sort((a,b)=>a-b)[94].toFixed(1))
+    times.length=0
+    logLatency(JSON.stringify({event:'gateway_latency',route,method,requests:100,p95ms}))
+   }
+  })
   const end=(status,body='')=>{res.statusCode=status;res.end(req.method==='HEAD'?'':body)}
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -85,8 +129,11 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787'){
     let body
     if(post){
      if(req.headers.origin!=='https://'+host||!/^application\/json(;|$)/i.test(req.headers['content-type']||''))return end(403)
-     const ip=req.headers['x-forwarded-for']?.split(',').at(-1)?.trim()||req.socket.remoteAddress
-     if(!allow(ip,check?'check':join?'join':'create'))return end(429)
+     // Direct servers use the socket. Opt in only behind a verified appending proxy.
+     const forwarded=trustProxy&&req.headers['x-forwarded-for']?.split(',').at(-1)?.trim()
+     const ip=forwarded&&isIP(forwarded)?forwarded:req.socket.remoteAddress
+     const wait=retryAfter(ip,check?'check':join?'join':'create')
+     if(wait){res.setHeader('Retry-After',wait);return end(429)}
      const chunks=[]
      let length=0
      for await(const part of req){
@@ -119,12 +166,12 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787'){
    }
    const page=path.split('?')[0]
    const file=page==='/'||/^\/plan\/[a-f0-9]{32}$/.test(page)?'/index.html':path
-   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|(goodluck|vaishali|roopali)\.jpg)$/.test(file))return end(404)
+   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|(goodluck|vaishali|roopali)(?:-card)?\.jpg)$/.test(file))return end(404)
    const payload=await asset(file)
    if(file.startsWith('/assets/'))res.setHeader('Cache-Control','public, max-age=31536000, immutable')
    else if(file!=='/index.html')res.setHeader('Cache-Control','public, max-age=3600')
    res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg'})[file.split('.').pop()])
    send(req,res,payload)
-  }catch{return end(503)}
+  }catch(error){return end(error?.code==='ENOENT'?404:503)}
  }
 }

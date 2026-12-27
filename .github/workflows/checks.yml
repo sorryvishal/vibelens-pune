@@ -18,7 +18,8 @@ jobs:
       - run: node frontend/tests/budget.mjs
       - run: node frontend/tests/nearby.mjs
       - run: node frontend/tests/outing.mjs
-      - run: node --test deploy/gateway.test.mjs
+      - run: node --test deploy/gateway.test.mjs frontend/tests/api.mjs
       - run: npm --prefix frontend run build -- --mode pilot
+      - run: node frontend/tests/pilot.mjs
       - run: cargo check --manifest-path backend/Cargo.toml --locked
       - run: docker build -t vibelens-check .

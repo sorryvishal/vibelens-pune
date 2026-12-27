@@ -30,6 +30,9 @@ CLAUDE.md
 *.p12
 *.jpg
 !frontend/public/roopali.jpg
+!frontend/public/roopali-card.jpg
+!frontend/public/vaishali-card.jpg
+!frontend/public/goodluck-card.jpg
 *.webp
 frontend/private-photos/
 .vscode/

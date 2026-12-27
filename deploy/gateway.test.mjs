@@ -30,7 +30,7 @@ test('public catalog, private reviews, restricted paths and write protection',as
  assert.deepEqual(await list.json(),[{id:1,name:'Cafe'}])
  const detail=await fetch(root+'/api/venues/1',{headers:{authorization:'Basic obsolete',cookie:'old=value'}})
  assert.deepEqual(await detail.json(),{id:1,name:'Cafe',observations:[]})
- for(const path of ['/api/venues/2','/api/venues/1/observations','/other.jpg','/.env','/server.mjs','/api/health']){
+ for(const path of ['/api/venues/2','/api/venues/1/observations','/other.jpg','/private-photos/3.jpg','/other-card.jpg','/.env','/server.mjs','/api/health']){
   assert.equal((await fetch(root+path)).status,404)
  }
  for(const method of ['POST','PUT','DELETE','PATCH']){
@@ -46,9 +46,75 @@ test('public catalog, private reviews, restricted paths and write protection',as
  const opts={method:'POST',headers:{origin:'https://'+host,'content-type':'application/json'},body:'{}'}
  assert.equal((await fetch(check,{method:'POST'})).status,403)
  for(let n=0;n<5;n++)assert.equal((await fetch(check,opts)).status,200)
- assert.equal((await fetch(check,opts)).status,429)
+ const limited=await fetch(check,{...opts,headers:{...opts.headers,'x-forwarded-for':'192.0.2.1'}})
+ assert.equal(limited.status,429)
+ assert(Number(limited.headers.get('retry-after'))>0)
  assert.equal((await fetch(root+'/api/rooms',opts)).status,200)
  assert.equal((await fetch(root+'/api/rooms/short')).status,404)
  assert.equal((await fetch(root+'/api/rooms/'+'a'.repeat(32))).status,200)
  assert.equal((await fetch(root+'/api/rooms/'+'a'.repeat(32)+'/members',{...opts,body:'x'.repeat(2049)})).status,413)
+})
+
+test('catalog recovers after failure, coalesces reads and negotiates compression',async t=>{
+ const start=async handler=>{
+  const server=createServer(handler).listen(0,'127.0.0.1')
+  t.after(()=>server.close())
+  await once(server,'listening')
+  return '127.0.0.1:'+server.address().port
+ }
+ let calls=0,handle
+ const logs=[]
+ const upstream=await start((req,res)=>{
+  if(++calls===1){res.writeHead(503);res.end('private failure');return}
+  res.end(JSON.stringify([{id:1,name:'x'.repeat(1200),private:'hidden'}]))
+ })
+ const host=await start((req,res)=>handle(req,res))
+ handle=gateway(host,'private-test-token','http://'+upstream,line=>logs.push(JSON.parse(line)))
+ const url='http://'+host+'/api/venues'
+ assert.equal((await fetch(url+'/123456')).status,503)
+ assert.equal(logs.length,1)
+ assert.deepEqual(Object.keys(logs[0]).sort(),['durationMs','event','route','status'])
+ assert.equal(logs[0].route,'venues')
+ assert.equal(logs[0].status,503)
+ const headers=['br, gzip','gzip, br;q=0','gzip;q=0, br;q=0','br;q=0.2, gzip;q=0.9','identity','*;q=1, gzip;q=0']
+ const results=await Promise.all(headers.map(value=>fetch(url,{headers:{'accept-encoding':value}})))
+ assert.equal(calls,2)
+ assert.deepEqual(results.map(r=>r.headers.get('content-encoding')),['br','gzip',null,'gzip',null,'br'])
+ for(const res of results){
+  assert.equal(res.headers.get('vary'),'Accept-Encoding')
+  assert.equal(res.headers.get('cache-control'),'no-store')
+  assert.deepEqual(await res.json(),[{id:1,name:'x'.repeat(1200)}])
+ }
+ const head=await fetch(url,{method:'HEAD',headers:{'accept-encoding':'br'}})
+ assert.equal(head.headers.get('content-length'),results[0].headers.get('content-length'))
+ assert.equal((await head.arrayBuffer()).byteLength,0)
+ assert.equal(calls,2)
+})
+
+test('catalog expiry refreshes once and latency reports contain only aggregate fields',async t=>{
+ let now=Date.now(),calls=0
+ t.mock.method(Date,'now',()=>now)
+ const logs=[]
+ const upstream=createServer((_,res)=>res.end(JSON.stringify([{id:1,name:String(++calls)}]))).listen(0,'127.0.0.1')
+ await once(upstream,'listening')
+ let handler
+ const server=createServer((req,res)=>handler(req,res)).listen(0,'127.0.0.1')
+ await once(server,'listening')
+ t.after(()=>{server.close();upstream.close()})
+ const host='127.0.0.1:'+server.address().port
+ handler=gateway(host,'test','http://127.0.0.1:'+upstream.address().port,undefined,{logLatency:s=>logs.push(JSON.parse(s)),trustProxy:true})
+ const get=async()=> (await (await fetch('http://'+host+'/api/venues/1')).json()).name
+ assert.equal(await get(),'1')
+ now+=59999
+ assert.equal(await get(),'1')
+ now++
+ for(let i=0;i<7;i++)assert.deepEqual(await Promise.all(Array.from({length:14},get)),Array(14).fill('2'))
+ assert.equal(calls,2)
+ assert.equal(logs.length,1)
+ assert.deepEqual(logs[0],{event:'gateway_latency',method:'read',route:'venues',requests:100,p95ms:logs[0].p95ms})
+ assert(Number.isFinite(logs[0].p95ms))
+ const post=ip=>fetch('http://'+host+'/api/rooms',{method:'POST',headers:{origin:'https://'+host,'content-type':'application/json','x-forwarded-for':ip},body:'{}'})
+ for(let i=0;i<5;i++)assert.equal((await post('192.0.2.2')).status,200)
+ assert.equal((await post('192.0.2.3, 192.0.2.2')).status,429)
+ assert.equal((await post('192.0.2.3')).status,200)
 })

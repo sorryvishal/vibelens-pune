@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react'
-import {locate,type Nearby} from './nearby'
+import type {Nearby} from './nearby'
 
 export function useNearby(){
  const [near,setNear]=useState<Nearby>()
@@ -14,11 +14,16 @@ export function useNearby(){
  function detect(){
   if(!navigator.geolocation)return stop('Location unavailable. Choose an area instead.')
   const id=++request.current
+  setNear(undefined)
   setStatus('Checking location…')
-  navigator.geolocation.getCurrentPosition(({coords})=>{
+  navigator.geolocation.getCurrentPosition(async({coords})=>{
    if(request.current!==id)return
-   if(coords.accuracy>5000)return stop('Location too broad. Choose an area instead.')
-   const result=locate([coords.latitude,coords.longitude],coords.accuracy)
+   if(!Number.isFinite(coords.accuracy)||coords.accuracy<0||coords.accuracy>5000)return stop('Location too broad. Choose an area instead.')
+   // Load the bundled city index only for an authorized, usable reading.
+   const lookup=await import('./nearby').catch(()=>null)
+   if(request.current!==id)return
+   if(!lookup)return stop('City data unavailable. Choose an area or try again.')
+   const result=lookup.locate([coords.latitude,coords.longitude],coords.accuracy)
    setNear(result)
    setStatus((result.city?'Near '+result.city:'City unknown')+
     (result.inRange?' · Straight-line distances, approximate':' · Outside our Pune coverage'))

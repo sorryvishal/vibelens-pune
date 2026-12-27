@@ -16,7 +16,9 @@ let serve
 const server=createServer((req,res)=>serve(req,res)).listen(0,'127.0.0.1')
 await once(server,'listening')
 const port=server.address().port
-serve=gateway('127.0.0.1:'+port,token)
+const origin=process.env.VL_TEST_API||'http://127.0.0.1:8787'
+if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Loopback only')
+serve=gateway('127.0.0.1:'+port,token,origin)
 const agent=new Agent({keepAlive:true,maxSockets:48})
 function get(path){
  return new Promise((resolve,reject)=>{
@@ -39,6 +41,13 @@ try{
  const paths=['/',...files,'/api/venues','/api/venues/'+venues[0].id,'/goodluck.jpg','/vaishali.jpg','/roopali.jpg','/pin.svg']
  const sizes=await Promise.all(paths.map(get))
  console.log('Warm-up bytes',Object.fromEntries(paths.map((p,i)=>[p,sizes[i]])))
+ // Keep the original mixed workload unchanged to compare with earlier runs.
+ const originals=paths.filter(p=>p.endsWith('.jpg'))
+ const thumbs=await Promise.all(originals.map(p=>get(p.replace('.jpg','-card.jpg'))))
+ const fullBytes=originals.reduce((sum,p)=>sum+sizes[paths.indexOf(p)],0)
+ const cardBytes=thumbs.reduce((a,b)=>a+b,0)
+ assert(cardBytes<fullBytes)
+ console.log('Public gallery bytes (full/card)',fullBytes,cardBytes)
  const root='http://127.0.0.1:'+port
  for(const path of [...files,'/api/venues']){
   const plain=await fetch(root+path,{headers:{'Accept-Encoding':'gzip;q=0'}})
@@ -47,7 +56,12 @@ try{
   assert.equal(zipped.headers.get('content-encoding'),'gzip')
   assert.equal(zipped.headers.get('vary'),'Accept-Encoding')
   assert.equal(zipped.headers.get('cache-control'),path.startsWith('/api/')?'no-store':'public, max-age=31536000, immutable')
-  assert.deepEqual(await plain.arrayBuffer(),await zipped.arrayBuffer())
+  const br=await fetch(root+path,{headers:{'Accept-Encoding':'br, gzip'}})
+  assert.equal(br.headers.get('content-encoding'),'br')
+  const bytes=await plain.arrayBuffer()
+  assert.deepEqual(bytes,await zipped.arrayBuffer())
+  assert.deepEqual(bytes,await br.arrayBuffer())
+  console.log(path,'bytes (identity/gzip/br)',bytes.byteLength,zipped.headers.get('content-length'),br.headers.get('content-length'))
   const head=await fetch(root+path,{method:'HEAD',headers:{'Accept-Encoding':'gzip'}})
   assert.equal(head.headers.get('content-length'),zipped.headers.get('content-length'))
   assert.equal((await head.arrayBuffer()).byteLength,0)

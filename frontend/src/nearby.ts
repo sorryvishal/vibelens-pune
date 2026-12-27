@@ -1,8 +1,10 @@
+import {cinemas,alternateDeccan} from './venues.ts'
 import cities from './cities.json' with {type:'json'}
 
 export type Point = readonly [number,number]
 // Coordinates from the corresponding District listing in backend/seeds/pune.sql.
 export const pins:Record<string,Point>={
+ ...Object.fromEntries(Object.entries(cinemas).map(([name,c])=>[name,c.point])),
  'Cafe Goodluck':[18.517429,73.841528],
  'Vaishali':[18.52095,73.841128],
  'Roopali Restaurant':[18.519473,73.841394],
@@ -30,6 +32,9 @@ export function locate(point:Point,accuracy:number){
  const distances:Record<string,number>={}
  for(const [name,pin] of Object.entries(pins))distances[name]=km(point,pin)
  const inRange=Math.min(...Object.values(distances))<=15
- return {point,city,distances,inRange,accuracy}
+ // Keep conflicting Deccan references from producing a definite radius decision.
+ const alternate=km(point,alternateDeccan.point)
+ const pinError:Record<string,number>={'City Pride R Deccan':Math.abs(distances['City Pride R Deccan']-alternate)*1000}
+ return {point,city,distances,inRange,accuracy,pinError}
 }
 export type Nearby=ReturnType<typeof locate>

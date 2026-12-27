@@ -1,4 +1,4 @@
-param([ValidateSet('run','test','build','webtest','site')][string]$Action='run')
+param([ValidateSet('run','test','build','webtest','stress','site')][string]$Action='run')
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'VibeLens'
 $keys = 'VIBELENS_PROXY_TOKEN','Path','PGPASSFILE','CARGO_TARGET_DIR','VIBELENS_DB_PASSWORD','VIBELENS_DB','VIBELENS_PORT'
@@ -30,7 +30,9 @@ try {
         $env:VIBELENS_PROXY_TOKEN = [Guid]::NewGuid().ToString('N')
     }
     $exe = Join-Path $env:CARGO_TARGET_DIR 'debug\vibelens-api.exe'
-    if ($Action -eq 'webtest') {
+    if ($Action -eq 'stress') {
+        node tests/api.mjs $exe --stress
+    } elseif ($Action -eq 'webtest') {
         node tests/api.mjs $exe --web
     } elseif ($Action -eq 'test') {
         node tests/api.mjs $exe

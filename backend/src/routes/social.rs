@@ -11,7 +11,9 @@ pub(super) struct Report {
 }
 
 pub(super) async fn reports(State(pool): State<PgPool>, Path(id): Path<i64>) -> Result<Json<Vec<Value>>> {
-    let rows = sqlx::query_scalar("SELECT to_jsonb(c) - 'id' - 'venue_id' FROM public_checkins c
+    let rows = sqlx::query_scalar("SELECT jsonb_build_object('reported_at',reported_at,'seating',seating,
+        'conversation',conversation,'outdoor_quieter',outdoor_quieter,'spend',spend)
+        FROM public_checkins c
         WHERE venue_id=$1 AND reported_at>now()-interval '30 days' ORDER BY reported_at DESC LIMIT 100")
         .bind(id).fetch_all(&pool).await.map_err(database_error)?;
     Ok(Json(rows))
@@ -42,7 +44,8 @@ pub(super) async fn create(State(pool): State<PgPool>,Json(room):Json<NewRoom>) 
 
 pub(super) async fn room(State(pool): State<PgPool>, Path(code):Path<String>) -> Result<Json<Value>> {
     let data=sqlx::query_scalar("SELECT jsonb_build_object('title',title,'expires',expires_at,'members',
-        COALESCE((SELECT jsonb_agg(to_jsonb(m)-'member_key'-'room' ORDER BY nickname)
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('nickname',nickname,'budget',budget,
+            'area',area,'category',category,'vibe',vibe,'vote',vote) ORDER BY nickname)
         FROM plan_members m WHERE room=code),'[]'::jsonb)) FROM plan_rooms WHERE code=$1 AND expires_at>now()")
         .bind(code).fetch_one(&pool).await.map_err(database_error)?;
     Ok(Json(data))
@@ -67,6 +70,23 @@ pub(super) async fn join(State(pool): State<PgPool>, Path(code):Path<String>, Js
     let others:i64=sqlx::query_scalar("SELECT count(*) FROM plan_members WHERE room=$1 AND member_key<>$2")
         .bind(&code).bind(&m.key).fetch_one(&mut *tx).await.map_err(database_error)?;
     if others>=20{return Err(error(StatusCode::CONFLICT,"Room full"))}
+    // The room lock serializes preference changes. Check the incoming preferences
+    // and all other members together. Individual travel fares stay on-device.
+    if let Some(vote) = m.vote {
+        let eligible: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM venues v
+             WHERE v.id=$1 AND v.avg_spend_inr <= $2
+             AND ($3='' OR v.area=$3) AND ($4='' OR v.category=$4)
+             AND NOT EXISTS(SELECT 1 FROM plan_members p
+                 WHERE p.room=$5 AND p.member_key<>$6 AND (
+                    p.budget<v.avg_spend_inr OR (p.area<>'' AND p.area<>v.area)
+                    OR (p.category<>'' AND p.category<>v.category))))")
+            .bind(vote).bind(m.budget).bind(&m.area).bind(&m.category)
+            .bind(&code).bind(&m.key).fetch_one(&mut *tx).await.map_err(database_error)?;
+        if !eligible {
+            return Err(error(StatusCode::UNPROCESSABLE_ENTITY, "Vote outside shared preferences"));
+        }
+    }
     sqlx::query("INSERT INTO plan_members(room,member_key,nickname,budget,area,category,vibe,vote)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(room,member_key) DO UPDATE SET
         nickname=$3,budget=$4,area=$5,category=$6,vibe=$7,vote=$8")

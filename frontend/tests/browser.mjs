@@ -57,6 +57,20 @@ for(const opts of [{},{method:'POST',headers:{Origin:'null','Content-Type':'appl
  const denied=await fetch(local+'api/venues',opts)
  assert.equal(denied.status,403)
 }
+async function checkImages(selector){
+ const ok=await js(`(async()=>{
+  const images=[...document.querySelectorAll('${selector}')]
+  const y=scrollY
+  for(const img of images){
+   if(!img.complete)img.scrollIntoView({behavior:'instant',block:'center'})
+   await img.decode()
+   if(!img.naturalWidth||new URL(img.src).origin!==location.origin)return false
+  }
+  window.scrollTo({top:y,behavior:'instant'})
+  return true
+ })()`)
+ assert(ok,'All venue photos should decode on the same origin')
+}
 await width(1366,1080)
 await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
 await call('Page.navigate',{url:local})
@@ -68,7 +82,9 @@ assert.equal(await js('new Set([...document.querySelectorAll("#picks [data-place
 assert.deepEqual(await js('[...document.querySelectorAll(".tiles .storyOpen")].map(e=>e.dataset.category)'),['food','cafe','movie'])
 const localImages=await fs.readdir('dist/private-photos').catch(()=>[])
 assert.equal(await js('document.querySelectorAll("#picks img").length'),3+localImages.filter(f=>parseInt(f)>=3).length)
-assert(await js('[...document.querySelectorAll("#picks img")].every(img=>img.naturalWidth>0 && new URL(img.src).origin===location.origin)'))
+assert(await js('[...document.querySelectorAll(".tiles img")].every(i=>i.loading==="eager") && [...document.querySelectorAll(".placeRows img")].every(i=>i.loading==="lazy")'))
+assert(!requests.some(r=>r.url.includes('/assets/nearby-')))
+await checkImages('#picks img')
 await tap('.storySave');assert(await js('document.querySelector(".storySave").getAttribute("aria-pressed")==="true"'))
 await tap('.storySave')
 for(const [w,h] of [[320,700],[390,844],[838,729],[1366,1080]]){
@@ -88,7 +104,7 @@ for(const [label,count] of [['Restaurants',4],['Cafés',8],['Theatres',3]]){
  assert.equal(await js('document.querySelectorAll(".searchRows .storyOpen").length'),count)
  await click('Clear filters ×')
 }
-await tap('.tiles .storyOpen:has(img[src="/roopali.jpg"])');await expectText('2012 · Photo by')
+await tap('.tiles .storyOpen:has(img[src="/roopali-card.jpg"])');await expectText('2012 · Photo by')
 await fits();await tap('.close');await delay(300)
 const firstMix=await js('[...document.querySelectorAll(".tiles [data-place]")].map(b=>b.dataset.place)')
 await tap('.refreshPicks')
@@ -137,6 +153,16 @@ for(const [w,h] of [[320,568],[390,844],[838,729],[844,390],[1366,900]]){
 }
 await width(1366,1080)
 
+// Exercise the deferred index without asking for the operator's location.
+await js("Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition:ok=>ok({coords:{latitude:18.517429,longitude:73.841128,accuracy:30}})}})")
+await tap('.quick .distance>button')
+await click('Within 2 km')
+await expectText('Straight-line distances from your location')
+assert(requests.some(r=>r.url.startsWith(local+'assets/nearby-')))
+await click('Clear distance')
+await js('delete navigator.geolocation')
+await expectText('Places in Pune')
+
 await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
 await menus(['area','budget','distance'],true)
 await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
@@ -164,7 +190,7 @@ await width(1366,1080)
 assert(await js('!document.querySelector(".motion")'))
 await tap('.quick>button');await expectText('Cafe Goodluck')
 await click('Clear filters ×')
-await click('Open now');await expectText('Clear filters ×');await click('Clear filters ×')
+await click('Scheduled now');await expectText('Clear filters ×');await click('Clear filters ×')
 for(const w of [320,360,390,587,768,1024]){
  await width(w,844);await fits()
  if(w===390)await shot('Sunset-phone')
@@ -201,7 +227,7 @@ await tap('.collection:first-of-type .pick')
 await tap('.collection:last-of-type .pick')
 await js('window.scrollTo({top:0,behavior:"instant"})')
 await delay(500)
-assert(await js('[...document.images].every(x=>x.naturalWidth>0)'))
+await checkImages('img')
 await shot('Website')
 await fill('.exploreSearch input','kothrud')
 assert(await js('[...document.querySelectorAll("article")].every(a=>a.innerText.includes("Kothrud")) && document.querySelectorAll("article").length>0'))

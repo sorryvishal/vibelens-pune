@@ -62,17 +62,18 @@ try {
   }
   assert.deepEqual(await request('health'), {status:'ok'})
   assert.deepEqual(await request('venues'), [])
-  if (process.argv.includes('--web')) {
+  const stress=process.argv.includes('--stress')
+  if (stress || process.argv.includes('--web')) {
     const {readFileSync} = await import('node:fs')
     sql(readFileSync('seeds/pune.sql','utf8'))
     sql(readFileSync('seeds/pune.sql','utf8'))
     assert.equal((await request('venues')).length,15)
     const {VIBELENS_DB_PASSWORD, PGPASSFILE, ...env} = process.env
-    execFileSync(process.execPath,['tests/browser.mjs'], {
-      cwd:'../frontend',env:{...env,VL_TEST_API:origin},stdio:'inherit',timeout:75000
+    execFileSync(process.execPath,[stress?'../deploy/stress.mjs':'tests/browser.mjs'], {
+      cwd:'../frontend',env:{...env,VL_TEST_API:origin},stdio:'inherit',timeout:175000
     })
-    assert.equal(sql('SELECT count(*) FROM observations'),'1')
-    console.log('Website and database integration passed')
+    assert.equal(sql('SELECT count(*) FROM observations'),stress?'0':'1')
+    console.log(stress?'Isolated load test passed':'Website and database integration passed')
   } else {
   sql(`INSERT INTO venues(name, area, category, avg_spend_inr, source, last_checked_at)
        VALUES ('Boundary','Deccan','cafe',300,'fixture',now()),
@@ -93,6 +94,10 @@ try {
   const member={key:'a'.repeat(32),nickname:'One',budget:350,area:'',category:'cafe',vibe:''}
   await request(group+'/members',200,member)
   await request(group+'/members',200,{...member,vote:1})
+  for(const invalid of [{vote:2},{vote:4},{vote:1,budget:299},{vote:1,area:'Kothrud'}]){
+    await request(group+'/members',422,{...member,...invalid})
+  }
+  await request(group+'/members',422,{...member,key:'b'.repeat(32),budget:500,category:'',vote:4})
   const room=await request(group)
   assert.equal(room.members.length,1)
   assert.equal(room.members[0].vote,1)

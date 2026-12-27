@@ -6,7 +6,9 @@ import {gateway} from './gateway.mjs'
 const {DATABASE_URL,RENDER_EXTERNAL_HOSTNAME,PORT}=process.env
 if(!DATABASE_URL || !RENDER_EXTERNAL_HOSTNAME || !PORT) throw Error('Missing host configuration')
 const token=randomBytes(32).toString('hex')
-const handle=gateway(RENDER_EXTERNAL_HOSTNAME,token)
+const handle=gateway(RENDER_EXTERNAL_HOSTNAME,token,undefined,console.error,{
+ trustProxy:process.env.VIBELENS_TRUST_PROXY==='1',logLatency:console.log
+})
 const child=spawn('./vibelens-api',[],{
  env:{DATABASE_URL,VIBELENS_HOSTED:'1',VIBELENS_PROXY_TOKEN:token},
  stdio:['ignore','inherit','inherit']

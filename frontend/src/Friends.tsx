@@ -1,6 +1,7 @@
-import {useState,useEffect} from 'react'
+import {useState,useEffect,type ReactNode} from 'react'
 import {api,ApiError,money,date,type Venue} from './api'
 import {Copy} from './Community'
+import {estimate,rupees} from './budget'
 import {amount} from './outing'
 
 type Member={nickname:string,budget:number,area:string,category:string,vibe:string,vote:number|null}
@@ -17,27 +18,46 @@ function identity(code:string){
 }
 function message(e:unknown){
  const status=e instanceof ApiError?e.status:0
+ if(status===422)return 'Check your entries and the latest group choices. Your update was not saved.'
  return status===404?'Invite expired or unavailable.':status===409?'Room full.':status===429?'Too many updates. Try again later.':'Unable to connect. Please retry.'
 }
-export function Friends({venues,code,enter}:{venues:Venue[],code:string,enter:(code:string)=>void}){
+export function Friends({venues,code,enter,fares,renderFare}:{fares:Record<number,string>,renderFare:(id:number)=>ReactNode,venues:Venue[],code:string,enter:(code:string)=>void}){
+ const [expanded,expand]=useState(false)
  const [room,set]=useState<Room>(),[error,warn]=useState(''),[busy,wait]=useState(false)
  const [budget,cost]=useState(''),[mine,remember]=useState<Member>(),[revision,refresh]=useState(0)
+ const [readError,readWarning]=useState('')
  const [key]=useState(()=>code?identity(code):'')
  useEffect(()=>{
   if(!code)return
-  let active=true
+  const controller=new AbortController()
+  const {signal}=controller
+  let timer:ReturnType<typeof setTimeout>
   async function read(){
-   try{const data=await api<Room>('rooms/'+code);if(active)set(data)}
-   catch(e){if(active){warn(message(e));if(e instanceof ApiError&&e.status===404)set(undefined)}}
+   if(!document.hidden){
+    try{
+     const data=await api<Room>('rooms/'+code,{signal})
+     if(signal.aborted)return
+     set(data)
+     readWarning('')
+    }catch(e){
+     if(signal.aborted)return
+     readWarning(message(e))
+     if(e instanceof ApiError&&e.status===404){set(undefined);return}
+    }
+   }
+   // A slow read can outlast the interval. Never let an older poll win.
+   timer=setTimeout(read,15000)
   }
-  read()
-  const timer=setInterval(()=>{if(!document.hidden)read()},15000)
-  return ()=>{active=false;clearInterval(timer)}
+  void read()
+  return ()=>{controller.abort();clearTimeout(timer)}
  },[code,revision])
  async function send(path:string,data:object){
   wait(true);warn('')
   try{return await api<{code?:string}>(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}
-  catch(e){warn(message(e))}
+  catch(e){
+   warn(message(e))
+   if(code&&e instanceof ApiError&&[404,422].includes(e.status))refresh(n=>n+1)
+  }
   finally{wait(false)}
  }
  async function update(m:Member){
@@ -49,35 +69,59 @@ export function Friends({venues,code,enter}:{venues:Venue[],code:string,enter:(c
  const votes=(v:Venue)=>people.filter(m=>m.vote===v.id).length
  const matches=venues.filter(v=>v.avg_spend_inr!==null&&v.avg_spend_inr<=limit&&people.every(m=>
   (!m.area||m.area===v.area)&&(!m.category||m.category===v.category)
- )).sort((a,b)=>votes(b)-votes(a)||Number(a.avg_spend_inr)-Number(b.avg_spend_inr)).slice(0,3)
+ )).sort((a,b)=>votes(b)-votes(a)||Number(a.avg_spend_inr)-Number(b.avg_spend_inr))
+ const shortlist=expanded?matches:matches.slice(0,3)
  return <><h2 id="title">{room?.title||'Plan with friends'}</h2>
  {error&&<p role="alert">{error}</p>}
+ {readError&&<p role="alert">{readError}</p>}
  {!code?<form className="compact" onSubmit={async e=>{
   e.preventDefault()
   const result=await send('rooms',{title:new FormData(e.currentTarget).get('title')})
   if(result?.code)enter(result.code)
  }}>
- <label>Outing name<input name="title" required maxLength={60} placeholder="Saturday catch-up"/></label>
+ <label>Outing name<input name="title" pattern=".*\S.*" title="Enter an outing name" required maxLength={60} placeholder="Saturday catch-up"/></label>
  <small>Anyone with the invite link can see the room and join. Use nicknames only. Rooms expire in 48 hours.</small>
  <button className="primary" disabled={busy}>Create invite</button></form>:!room?
- <button onClick={()=>refresh(x=>x+1)}>{error?'Retry':'Opening room…'}</button>:<>
+ readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status">Opening room…</p>:<>
  <small>Expires {date(room.expires,true)} IST · Up to 20 friends</small>
  <Copy label="Copy invite link" text={location.origin+'/plan/'+code}/>
  <p>Anyone with the link can see names, budgets, preferences and votes. Use a nickname.</p>
  <form className="compact" onSubmit={e=>{
   e.preventDefault()
   const f=new FormData(e.currentTarget)
-  update({nickname:String(f.get('nickname')),budget:Number(budget),area:String(f.get('area')),category:String(f.get('category')),vibe:String(f.get('vibe')),vote:mine?.vote??null})
+  const area=String(f.get('area')),category=String(f.get('category'))
+  const choice=matches.find(v=>v.id===mine?.vote)
+  const keep=choice&&(!area||choice.area===area)&&(!category||choice.category===category)
+    &&estimate(choice.avg_spend_inr,rupees(fares[choice.id]??''),Number(budget)).status!=='over'
+  update({nickname:String(f.get('nickname')),budget:Number(budget),area,category,vibe:String(f.get('vibe')),vote:keep?choice.id:null})
  }}>
- <label>Nickname<input name="nickname" required maxLength={24}/></label>
+ <label>Nickname<input name="nickname" pattern=".*\S.*" title="Enter a nickname" required maxLength={24}/></label>
  <label>My limit (₹)<input inputMode="numeric" required value={budget} onChange={e=>{if(amount(e.target.value))cost(e.target.value)}}/></label>
  <label>Area<select name="area"><option value="">Any</option>{[...new Set(venues.map(v=>v.area))].map(a=><option key={a}>{a}</option>)}</select></label>
  <label>Category<select name="category"><option value="">Any</option><option value="cafe">Café</option><option value="food">Food</option><option value="movie">Cinema</option></select></label>
  <label>Preferred atmosphere<select name="vibe"><option value="">Any</option><option>Quiet</option><option>Lively</option><option>Loud</option></select></label>
+ {mine?.vote!=null&&<small>Updating preferences clears your vote if the place no longer fits.</small>}
  <button className="primary" disabled={busy}>{mine?'Update preferences':'Join plan'}</button></form>
  {people.length>0&&<><h3>Group limit · {money(limit)} each</h3>
  {people.map((m,i)=><p key={i}>{m.nickname} · {money(m.budget)} {[m.area,m.category,m.vibe].filter(Boolean).join(' · ')}</p>)}
- <small>{vibes.length>1?'Mixed atmosphere preferences. ':vibes.length?'Preferred atmosphere: '+vibes[0]+'. ':''}Matches use shared area, category and venue spend only. Fares and atmosphere are unconfirmed. Unknown prices are excluded.</small>
- {matches.length?matches.map(v=><div key={v.id} className="line vote"><b>{v.name} · {money(v.avg_spend_inr)}</b><button disabled={!mine||busy} aria-pressed={mine?.vote===v.id} onClick={()=>mine&&update({...mine,vote:mine.vote===v.id?null:v.id})}>↑ {votes(v)} {votes(v)===1?'vote':'votes'}</button></div>):<p>No shared match. Try a broader area or category.</p>}</>}
+ <small>{vibes.length>1?'Mixed atmosphere preferences. ':vibes.length?'Preferred atmosphere: '+vibes[0]+'. ':''}These options use area, category and venue price. Atmosphere and other people’s fares are unknown. Places without prices are excluded.</small>
+ {mine&&<p>Your total includes your return fare. Fares stay in this browser. Apply any edits before voting.</p>}
+ {shortlist.map(v=>{
+  const cost=estimate(v.avg_spend_inr,rupees(fares[v.id]??''),mine?.budget??null)
+  const selected=mine?.vote===v.id
+  const over=cost.status==='over'
+  return <section key={v.id}>
+   <div className="line vote"><b>{v.name} · {money(v.avg_spend_inr)}</b>
+    <button disabled={!mine||busy||(over&&!selected)} aria-label={(selected?'Remove vote for ':'Vote for ')+v.name} aria-pressed={selected}
+     onClick={()=>mine&&update({...mine,vote:selected?null:v.id})}>↑ {votes(v)} {votes(v)===1?'vote':'votes'}</button>
+   </div>
+   {mine&&<>
+    <small role="status">{cost.total===null?'Your total is unknown. Add a return fare.':'Your total '+money(cost.total)+(over?' · Over your limit':' · Within your limit')}</small>
+    <details><summary>My travel cost for {v.name}</summary>{renderFare(v.id)}</details>
+   </>}
+  </section>
+ })}
+ {matches.length>3&&<button onClick={()=>expand(!expanded)}>{expanded?'Show top three':'Show all '+matches.length+' options'}</button>}
+ {!matches.length&&<p>No priced option meets everyone’s preferences. Try a broader area or category.</p>}</>}
  </>}</>
 }

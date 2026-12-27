@@ -21,21 +21,42 @@ export type Visit = {
 }
 export type Detail = Venue & { observations: Visit[] }
 
+function retryDelay(ms:number,signal?:AbortSignal|null){
+  return new Promise<void>((resolve,reject)=>{
+    function abort(){clearTimeout(timer);reject(signal?.reason)}
+    const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms)
+    if(signal?.aborted)abort()
+    else signal?.addEventListener('abort',abort,{once:true})
+  })
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const read=!init.method||init.method==='GET'
   for(let attempt=0;;attempt++){
     try{
-      const response=await fetch('/api/'+path,{cache:'no-store',signal:AbortSignal.timeout(9000),...init})
-      if(!response.ok) throw new ApiError(response.status)
-      return await response.json()
+      const parent=init.signal
+      if(parent?.aborted)throw parent.reason??new DOMException('Cancelled','AbortError')
+      const controller=new AbortController()
+      const cancel=()=>controller.abort(parent?.reason)
+      parent?.addEventListener('abort',cancel,{once:true})
+      const timer=setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),9000)
+      try{
+        const response=await fetch('/api/'+path,{cache:'no-store',...init,signal:controller.signal})
+        if(!response.ok)throw new ApiError(response.status)
+        return await response.json()
+      }finally{
+        clearTimeout(timer)
+        parent?.removeEventListener('abort',cancel)
+      }
     }catch(err){
-      if(!read||attempt>=2||(err instanceof ApiError&&err.status<500))throw err
-      await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)))
+      if(init.signal?.aborted||!read||attempt>=2||(err instanceof ApiError&&err.status<500))throw err
+      await retryDelay(500*(attempt+1),init.signal)
     }
   }
 }
 export class ApiError extends Error{
-  constructor(public status:number){super('Request failed: '+status)}
+  readonly status:number
+  constructor(status:number){super('Request failed: '+status);this.status=status}
 }
 
 export const photos: Record<string,{src:string,author:string,file:string,license:string,year?:number}> = {
