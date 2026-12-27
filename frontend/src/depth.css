@@ -9,7 +9,7 @@ header nav{border-bottom:1px solid #ffffff24}
 .close,.dock button,.dropdown button,.options button,.view,.options span,summary{min-height:44px;min-width:44px}
 
 main.wrap{scroll-margin-top:16px}
-.bar{box-shadow:0 12px 32px #052c2417;border-color:#dfe9df}
+.bar{box-shadow:var(--lift-panel);border-color:#dfe9df}
 .bar .dropdown+.dropdown{border-left:1px solid #dce7de;padding-left:4px}
 .heading{margin-top:36px}
 .grid{gap:22px}
@@ -21,7 +21,7 @@ article{background:white;box-shadow:0 6px 24px #1034290a}
 .view{background:#dcf7e9;padding:10px 16px}
 .sheet{padding-bottom:max(24px,env(safe-area-inset-bottom))}
 .close{position:sticky;top:8px;z-index:2;box-shadow:0 2px 10px #082e2820}
-button:focus-visible,summary:focus-visible{outline:3px solid #12866b;outline-offset:2px}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 header button:focus-visible{outline-color:#d2ffb9}
 
 @media(hover:hover){
@@ -43,7 +43,7 @@ header button:focus-visible{outline-color:#d2ffb9}
 @media(max-width:370px){strong{font-size:19px}}
 
 @media(prefers-reduced-motion:reduce){
-:root *,:root *::after,:root *::before,:root dialog::backdrop,:root details::details-content{animation:none!important;transition:none!important}
+:root *,:root *::after,:root *::before,:root dialog::backdrop,:root details::details-content{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 :root .cover button:first-child,:root .cover img,:root button:active{transform:none!important}
 :root article:hover,:root .view svg{translate:none;transform:none}
 }

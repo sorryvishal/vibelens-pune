@@ -1,8 +1,12 @@
 .account {overflow-wrap:anywhere}
-.account :is(fieldset,form,details[open],label){display:grid;gap:12px;min-width:0}
+.account :is(fieldset,form,details[open],label){display:grid;gap:var(--space-3);min-width:0}
 .account fieldset {border:0;margin:0;padding:0}
-.account :is(input,select){width:100%;min-width:0;font:inherit;color:inherit;background:transparent;padding:12px;border:1px solid currentColor;border-radius:12px}
-.account :is(button,summary),.syncAction{min-height:44px;padding:10px;cursor:pointer}
-.account :focus-visible,.syncAction:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.account :is(input,select){width:100%;min-width:0;font:inherit;color:inherit;background:transparent;padding:12px;border:1px solid currentColor;border-radius:var(--radius-field)}
+.account :is(button,summary),.syncAction{min-height:var(--control);padding:10px;cursor:pointer}
+.account [role=status]:empty{display:none}
+.account fieldset>button,.syncAction{background:var(--surface-soft);border-radius:var(--radius-field)}
+.account fieldset>button.primary{background:var(--sun);color:var(--night)}
+.account fieldset>button,.account form>button{width:100%}
 .account [role=alert]{font-weight:700}
+.accountEmail{font-weight:600;overflow-wrap:anywhere}
 .account button:disabled{opacity:.6;cursor:default}

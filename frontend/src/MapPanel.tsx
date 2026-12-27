@@ -27,12 +27,12 @@ export default function MapPanel({venue,origin}:{venue:Venue,origin?:Point}){
   show(url.href)
   requestAnimationFrame(()=>document.querySelector('.mapFrame')?.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'}))
  }
- return <details onToggle={e=>{if(!e.currentTarget.open)show('')}}>
+ return <details className="directions" onToggle={e=>{if(!e.currentTarget.open)show('')}}>
   <summary>Directions</summary>
   <p>Nearest bus stop · {venue.nearest_bus_stop||'Unknown'}</p>
   {origin&&<button className="originToggle" aria-pressed={useDevice&&!start.trim()} onClick={()=>{toggle(!auto);edit('');show('')}}>{auto?'Using current location · Change':'Use current location'}</button>}
   <label>Start area or landmark (optional)<input value={start} onChange={e=>{edit(e.target.value);show('')}} placeholder="e.g. Pune Station"/></label>
-  {route&&<div className="options">{(Object.keys(modes) as Mode[]).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>{choose(m);show('')}}>{modes[m]}</button>)}</div>}
+  {route&&<div className="options" role="group" aria-label="Travel mode">{(Object.keys(modes) as Mode[]).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>{choose(m);show('')}}>{modes[m]}</button>)}</div>}
   {bike?<div className="bikeRoute">
    <p className="hint">Motorbike directions open in Google Maps. Google receives {auto?'your location and destination':'both places'} and your IP address. Two-wheeler routes depend on local coverage.</p>
    <a className="primary" href={bikeUrl} target="_blank" rel="noopener noreferrer">Open bike route in Google Maps ↗</a>

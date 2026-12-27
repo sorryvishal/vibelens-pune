@@ -1,0 +1,104 @@
+/* Shared dimensions and theme roles. Imported last so sheets and both layouts agree. */
+:root{
+ --night:#081920; --sun:#ffb477; --foam:#83dfd1; --paper:#fff8ee; --slate:#16313b;
+ --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px;
+ --radius-field:14px; --radius-card:20px; --radius-sheet:26px; --pill:999px;
+ --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ --caption:.8125rem; --label:.875rem; --body:1rem; --control:44px;
+ --edge:clamp(14px,4.5vw,72px); --page:min(1180px,100vw - 2 * var(--edge));
+ --surface:#fffefa; --surface-soft:#edf5f1; --muted:#415e59; --alert:#932d19;
+ --focus:#005549; --halo:#fffefa; --lift-panel:0 12px 36px #0d46341c;
+ font-family:var(--font-ui);
+}
+:root[data-theme=dark],.sunset,.exploreHeader{
+ --surface:var(--slate); --surface-soft:#20414b; --muted:#c8dbdf; --alert:#ffc3ad;
+ --focus:var(--foam); --halo:var(--night); --lift-panel:0 16px 40px #021a2280;
+}
+body:has(.exploreHeader){padding:0}
+.exploreHeader{border-radius:0}
+.sunset,.mobileHome{min-height:100svh;padding-inline:var(--edge)}
+.sunset :is(.discover,.sunTop),.exploreHeader .wrap,main.wrap{
+ width:min(100%,var(--page));margin-inline:auto
+}
+.exploreHeader .wrap{padding-inline:0}
+.mobileHome .mTop,.mobileHome .mSearch,.mobileHome .mHeading{padding-inline:0}
+.sunset :is(.tiles,.placeRows,.searchRows),.grid{gap:clamp(10px,1.4vw,18px)}
+:is(.storyText,.mOpen,.duo>section,.sheet,.account,.compact,.sheet label){min-width:0}
+:is(.sheet,.body,.storyText) :is(p,small,label),.mobileHome .hint{line-height:1.45}
+:is(.sheet,.body,.mOpen,.storyText,.mobileHome) small,.sheet .hint,.mobileHome .hint,.storyFacts{
+ font-size:var(--caption);font-weight:500
+}
+:is(.sheet,.body) :is(small,.hint){color:var(--muted)}
+:is(.sheet,.body) [role=alert],.account [role=alert],.mobileHome .budgetState.over{color:var(--alert);font-weight:650}
+:is(.sheet,.body) :is(h2,h3,h4),.pickTitle h2,.bundleTitle h3{line-height:1.2;text-wrap:balance}
+:is(.sheet,.account) h2{padding-inline-end:var(--control);margin:0 0 var(--space-4);font-size:clamp(1.375rem,4.8vw,1.875rem)}
+.sheet .close{margin-inline-start:var(--space-2)}
+.sheet blockquote{margin:var(--space-2) 0;hanging-punctuation:first allow-end last;overflow-wrap:anywhere}
+.sheet blockquote::before{content:open-quote}
+.sheet blockquote::after{content:close-quote}
+code,kbd,samp,[data-technical],.sheet textarea[readonly]{font-variant-numeric:slashed-zero tabular-nums}
+mark,.hours,.budgetState,.storyLabel{box-decoration-break:clone;-webkit-box-decoration-break:clone}
+mark,.budgetState{padding-inline:.25em;margin-inline:-.25em}
+mark{background:var(--foam);color:var(--night)}
+:is(.duo,.fare,.storyFacts,.budgetSummary,.mPrice){font-variant-numeric:tabular-nums}
+.sunset h1 em{padding-inline:.06em;margin-inline:-.06em}
+:is(.sunset .find,.exploreSearch,.mSearch label){border-radius:var(--pill);min-height:48px}
+:is(.find,.exploreSearch,.mSearch) input[type=search]{font-family:var(--font-ui);line-height:1.25;font-size:var(--body);font-weight:500;min-width:0}
+:is(.find,.mSearch,.exploreSearch) input::placeholder{opacity:1;color:var(--muted)}
+:is(.pop button,.options button,.sheet button,.extras button,.mTabs button,.syncAction){min-height:var(--control);line-height:1.25;text-wrap:pretty}
+:is(.sheet,.body,.extras,.mSettings) button{max-width:100%;overflow-wrap:anywhere}
+:is(.quick,.sunNav,.mNav,.dock,.pickTitle,.bundleTitle) button{white-space:nowrap}
+.dropdown .pop{border-radius:var(--radius-card);box-shadow:var(--lift-panel)}
+.dropdown .pop button{font-size:var(--label);border-radius:var(--radius-field)}
+dialog[open]{max-height:calc(100svh - var(--space-6));border-radius:var(--radius-sheet);box-shadow:0 28px 88px #021c26a3}
+dialog .sheet{padding:clamp(16px,4vw,24px);padding-bottom:calc(var(--space-5) + env(safe-area-inset-bottom))}
+.sheet :is(.compact,.account,.directions,.report) :is(input:not([type=checkbox]),select,textarea){
+ display:block;width:100%;min-width:0;max-width:100%;font:500 var(--body)/1.35 var(--font-ui);
+ min-height:46px;padding:10px var(--space-3);margin:var(--space-1) 0 0;
+ color:inherit;background:var(--surface-soft);border:1px solid color-mix(in srgb,currentColor 38%,transparent);border-radius:var(--radius-field)
+}
+.sheet .compact label,.account label,.directions label{font-size:var(--label);font-weight:600}
+.sheet details,.sheet .roomInfo,.account fieldset{margin-block:var(--space-3)}
+.sheet .roomInfo{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;clear:both}
+.sheet .roomInfo small{flex-basis:100%}
+.sheet .roomInfo button{background:var(--surface-soft)}
+.sheet .compact .consent{display:flex;align-items:flex-start;gap:var(--space-2);line-height:1.5}
+.sheet .consent input{flex:none;margin-top:2px}
+.sheet .duo :is(h3,small,b,strong,.hours){overflow-wrap:anywhere}
+.sheet .duo .hours{font-size:var(--caption);white-space:normal}
+.sheet .duo .fare input{width:100%;min-width:0}
+@supports (grid-template-rows:subgrid){
+ .sheet .duo>section{grid-row:span 10;grid-template-rows:subgrid;row-gap:var(--space-2)}
+ .sheet .duo{row-gap:var(--space-2)}
+}
+@media(max-width:400px){
+ .sheet .duo>section{padding:var(--space-2)}
+ .sheet .duo h3{font-size:var(--body)}
+ .sheet .duo strong{font-size:1.125rem}
+ .sunset .pickTitle{gap:4px;flex-wrap:wrap}
+ .sunset .pickTitle h2{font-size:1.125rem}
+ .sunset .pickTitle button{padding-inline:6px}
+ .sunset .sunNav button{padding-inline:4px}
+}
+@media(max-width:760px){
+ .mobileHome .mNav button,.sunset .sunNav button{font-size:.75rem;font-weight:600}
+ .sunset .quick{font-size:var(--caption)}
+ .sunset .storyLabel{font-size:.75rem;max-width:calc(100% - 56px);white-space:normal}
+ .sunset .storyText strong{line-height:1.18}
+}
+/* A dark/light pair stays distinct on photos and on selected controls. */
+:root body :is(button,a,summary,input,textarea,select,[tabindex]):focus-visible{
+ outline:3px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 2px var(--halo),0 0 0 6px var(--halo)
+}
+:root body .pop button:focus-visible{outline-offset:-4px;box-shadow:inset 0 0 0 5px var(--halo)}
+:root body :is(.find,.exploreSearch,.mSearch label):has(input:focus-visible){
+ outline:3px solid var(--focus);outline-offset:2px;box-shadow:0 0 0 2px var(--halo)
+}
+:root body :is(.find,.exploreSearch,.mSearch label):has(input:focus-visible) input:focus-visible{outline:none;box-shadow:none}
+@media(forced-colors:active){
+ :root body :focus-visible,:root body :is(.find,.exploreSearch,.mSearch label):focus-within{outline:3px solid Highlight!important}
+}
+@media(prefers-reduced-motion:reduce){
+ :root *{scroll-behavior:auto!important}
+ .sunset .storyOpen,.sunset .storyPhoto img,.sunset button:hover,.dropdown .pop:not([inert]){transform:none!important}
+}

@@ -69,7 +69,7 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
   <h2 tabIndex={-1} id="accountTitle" ref={title}>{management?'Sync and account':labels[action]}</h2>
   <p>Sync saved places, return fares and your current plan across devices. You can always continue as a guest.</p>
   {error&&<p role="alert" id="accountError" ref={alert} tabIndex={-1}>{error}</p>}
-  <p role="status">{busy?'Please wait…':status}</p>
+  <p role="status" aria-atomic="true">{busy?'Please wait…':status}</p>
   <fieldset disabled={busy}>
   {management&&profile?renderAccount():<>
    {unavailable&&<p>Email registration and recovery are unavailable. Existing accounts can still sign in.</p>}
@@ -98,7 +98,7 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
  function renderAccount(){
   if(!profile)return null
   return <>
-   <p>{profile.email}</p>
+   <p className="accountEmail">{profile.email}</p>
    <h3>Choose what to keep</h3>
    <p>Device · {guest.saved.length} saved · {describe(guest)}</p>
    <p>Account · {remote.saved.length} saved · {describe(remote)}</p>
@@ -117,7 +117,7 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
     <button onClick={()=>{apply(remote);close()}}>Confirm replacement</button><button onClick={()=>confirm(false)}>Cancel</button></>:
     <button onClick={()=>confirm(true)}>Use account copy instead</button>)}
    <details><summary>Account settings</summary>
-    {profile.sessions.map(s=><p key={s.id}>{s.id===session?'This session':'Other session'} · Expires {new Date(s.expires).toLocaleString()}</p>)}
+    {profile.sessions.map(s=><p key={s.id} data-technical="">{s.id===session?'This session':'Other session'} · Expires {new Date(s.expires).toLocaleString()}</p>)}
     <button onClick={()=>run(async()=>{await account('revoke',{session});await refresh();say('Other sessions signed out.')})}>Sign out other sessions</button>
     <button onClick={()=>go('change')}>Change password</button>
     <button onClick={()=>run(async()=>{

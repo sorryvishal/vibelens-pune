@@ -1,16 +1,16 @@
-.collection{margin:32px 0 48px;border-top:1px solid #75968955}
+.collection{margin:var(--space-6) 0 calc(2 * var(--space-5));border-top:1px solid #75968955}
 .collection>.line{margin:18px 0}
 .collection h3{font:italic clamp(26px,3.2vw,42px)/1.2 Georgia,serif;letter-spacing:-.04em;scroll-margin-top:24px;color:var(--green)}
-.collection h3 span{display:inline-block;vertical-align:middle;font:600 14px "Segoe UI",sans-serif;letter-spacing:0;border-radius:20px;background:#aaf6d54d;padding:5px 10px}
+.collection h3 span{display:inline-block;vertical-align:middle;font:600 var(--label) var(--font-ui);letter-spacing:0;border-radius:20px;background:#aaf6d54d;padding:5px 10px}
 .collection>.line button{font-size:14px;color:var(--green);min-height:44px}
 .collection>.line button:hover{color:#082e28}
 .budgetState{display:block;margin:6px 0;font-weight:600}
 .budgetState.fits{color:var(--green)}
-.budgetState.over{color:#a43c20}
+.budgetState.over{color:var(--alert)}
 [data-theme=dark] .body small.budgetState.over{color:#ffbcac}
 @media(max-width:760px){
  .fan{max-width:420px;margin:auto;padding:22px 4px 12px;gap:8px}
  .fan button{font-size:clamp(11px,3.3vw,14px);padding:4px 4px 7px;border-radius:13px}
  .fan img{aspect-ratio:2;border-radius:9px}
- .collection>.line button{padding:6px;font-size:12px}
+ .collection>.line button{padding:6px;font-size:var(--caption)}
 }

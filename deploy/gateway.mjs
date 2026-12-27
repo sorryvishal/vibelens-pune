@@ -49,6 +49,8 @@ function listing({id,name,area,category,address,avg_spend_inr,nearest_bus_stop,s
 import {accountProxy} from './account.mjs'
 export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=console.error,{trustProxy=false,logLatency,dist='dist'}={}){
  if(!host||!token)throw Error('Missing service configuration')
+ // Use the configured service name only. Never interpolate a request URL or room data.
+ const origin=new URL('https://'+host).origin
  let catalog,expires=0,pending
  // A deployment has a fixed dist directory. Share reads across simultaneous visitors.
  const samples=new Map()
@@ -72,7 +74,14 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
  const assets=new Map()
  function asset(file){
   if(!assets.has(file)){
-   const load=readFile(dist+file).then(data=>representation(data,!file.endsWith('.jpg')))
+   const load=readFile(dist+file).then(data=>{
+    if(file==='/index.html'){
+     const html=data.toString().replace(/(<meta (?:property="og:(?:url|image)"|name="twitter:image") content=")\//g,
+      (_,tag)=>tag+origin+'/')
+     return representation(Buffer.from(html))
+    }
+    return representation(data,!/\.(jpg|png)$/.test(file))
+   })
     .catch(error=>{assets.delete(file);throw error})
    assets.set(file,load)
   }
@@ -168,11 +177,11 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
    }
    const page=path.split('?')[0]
    const file=page==='/'||/^\/plan\/[a-f0-9]{32}$/.test(page)?'/index.html':path
-   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|(goodluck|vaishali|roopali)(?:-card)?\.jpg)$/.test(file))return end(404)
+   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|social-preview\.png|(goodluck|vaishali|roopali)(?:-card)?\.jpg)$/.test(file))return end(404)
    const payload=await asset(file)
    if(file.startsWith('/assets/'))res.setHeader('Cache-Control','public, max-age=31536000, immutable')
    else if(file!=='/index.html')res.setHeader('Cache-Control','public, max-age=3600')
-   res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg'})[file.split('.').pop()])
+   res.setHeader('Content-Type',({html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',jpg:'image/jpeg',png:'image/png'})[file.split('.').pop()])
    send(req,res,payload)
   }catch(error){return end(error?.code==='ENOENT'?404:503)}
  }

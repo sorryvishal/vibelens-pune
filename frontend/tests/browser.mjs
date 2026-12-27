@@ -53,6 +53,23 @@ const fill=async (selector,value)=>{
 const width=async(w,h)=>{await call('Emulation.setDeviceMetricsOverride',{width:w,height:h,mobile:w<600,deviceScaleFactor:1});await delay(160)}
 const fits=async()=>assert(await js('document.documentElement.scrollWidth<=innerWidth && [...document.querySelectorAll("dialog")].every(d=>d.scrollWidth<=d.clientWidth)'))
 await fs.mkdir('test-output',{recursive:true})
+const phaseWidths=[320,360,390,430,587,768,838,1280,1440]
+async function measureView(label){
+ for(const w of phaseWidths){
+  await width(w,844)
+  try{await fits()}catch{throw Error(label+' overflow at '+w)}
+  assert((await js('document.title')).startsWith(label),label+' title '+w)
+  if(label==='Places in Pune')assert(await js(`[...document.querySelectorAll('.tiles .categoryMark svg')].every(icon=>
+   icon.getBoundingClientRect().bottom<=icon.closest('.storyOpen').querySelector('.storyText').getBoundingClientRect().top+1)`),'Fallback overlaps caption at '+w)
+ }
+}
+async function keyboardRing(selector){
+ await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9})
+ await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9})
+ const ring=await js(`(()=>{const b=document.querySelector(${JSON.stringify(selector)});b.focus({preventScroll:true})
+ const style=getComputedStyle(b);return [b.matches(':focus-visible'),style.outlineStyle,parseFloat(style.outlineWidth)]})()`)
+ assert(ring[0]&&ring[1]==='solid'&&ring[2]>=2,'focus '+selector+' '+ring)
+}
 const shot=async name=>{await delay(370);await fs.writeFile('test-output/'+name+'.png',Buffer.from((await call('Page.captureScreenshot')).data,'base64'))}
 for(const opts of [{},{method:'POST',headers:{Origin:'null','Content-Type':'application/json'},body:'{}'}]){
  const denied=await fetch(local+'api/venues',opts)
@@ -78,6 +95,13 @@ await call('Page.navigate',{url:local})
 await expectText('Places in Pune')
 await expectText('Restaurants')
 await fits();await shot('Sunset')
+await keyboardRing('.sunTop>button')
+await measureView('Places in Pune')
+await tap('.sunNav button:nth-child(4)')
+await measureView('Saved places')
+await tap('.dock button:first-child')
+await expectText('Places in Pune')
+await width(1366,1080)
 assert.equal(await js('document.querySelectorAll(".tiles .storyOpen,.placeRows .storyOpen").length'),15)
 assert.equal(await js('new Set([...document.querySelectorAll("#picks [data-place]")].map(e=>e.dataset.place)).size'),15)
 assert.deepEqual(await js('[...document.querySelectorAll(".tiles .storyOpen")].map(e=>e.dataset.category)'),['food','cafe','movie'])
@@ -236,7 +260,7 @@ await js(`document.querySelector('.cover').dispatchEvent(new PointerEvent('point
 assert(await js('document.querySelector(".cover").style.getPropertyValue("--pitch")!==""'))
 await width(844,390);await fits()
 await width(375,812);await fits()
-for(const w of [320,360,390,490,587,760,761,768,1024,1440]){
+for(const w of [320,360,390,430,490,587,760,761,768,838,1024,1280,1440]){
  await width(w,844);await fits()
  if(w<=760){
   await tap('.mFilter');await fits();await tap('.close');await delay(230)
@@ -355,6 +379,7 @@ await tap('.compareBar .primary');await fits()
 await fill('.duo input','50');await tap('.duo .fare button')
 assert.equal(await js('document.querySelector(\'article:has([aria-label="View Cafe Goodluck"]) .fare input\').value'),'50')
 await expectText('₹300');await expectText('Copy WhatsApp summary')
+await measureView('Compare places')
 await width(320,700);await fits();await shot('Compare-test')
 await width(1024,844)
 await tap('.close');await delay(200)
@@ -442,6 +467,7 @@ await fill('.account input[name=password]',password)
 await tap('.account form button')
 await expectText('Choose what to keep')
 assert(!await js('document.cookie.includes("__Host-vl")'))
+await measureView('Account and sync')
 await width(360,720);await fits()
 await click('Merge and sync');await delay(300)
 assert.equal(await js('location.pathname'),roomPath)
@@ -466,7 +492,7 @@ await click('Not now');await delay(200)
 assert.equal(await js('location.pathname'),roomPath)
 await expectText('1 vote')
 await tap('.close');await delay(150)
-await click('Light mode');await click('Dark mode');await fits();await width(390,850);await shot('Dark-test')
+await click('Light mode');await keyboardRing('.bar .primary');await click('Dark mode');await keyboardRing('.bar .primary');await fits();await width(390,850);await shot('Dark-test')
 await width(1024,844)
 await tap('article:has([aria-label="View City Pride Kothrud"]) .view')
 await expectText('Check live showtimes')

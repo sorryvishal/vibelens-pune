@@ -84,9 +84,11 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  <button className="primary" disabled={busy}>Create invite</button></form>:!room?
  readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status">Opening room…</p>:<>
  {sync}
+ <div className="roomInfo">
  <small>Expires {date(room.expires,true)} IST · Up to 20 friends</small>
  <Copy label={room.access==='view'?'Copy view-only link':'Copy invite link'} text={location.origin+'/plan/'+code}/>
  {room.viewCode&&<Copy label="Copy view-only link" text={location.origin+'/plan/'+room.viewCode}/>}
+ </div>
  <p>{room.access==='view'?'View only. You cannot join or vote.':'Invitees can join and edit their own choices in this tab. View-only links allow reading only.'}</p>
  <p>Anyone with the link can see names, budgets, preferences and votes. Use a nickname.</p>
  {room.access!=='view'&&<form className="compact" onSubmit={e=>{

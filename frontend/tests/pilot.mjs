@@ -18,13 +18,13 @@ for(const item of readdirSync(dist,{recursive:true,withFileTypes:true})){
  const path=resolve(item.parentPath,item.name)
  const name=relative(dist,path).replaceAll('\\','/')
  if(item.isDirectory()){assert.equal(name,'assets');continue}
- assert(item.isFile()&&(['index.html','pin.svg',...photos].includes(name)||/^assets\/(?:index|nearby)-[\w-]+\.(js|css)$/.test(name)),'Unexpected pilot artifact')
+ assert(item.isFile()&&(['index.html','pin.svg','social-preview.png',...photos].includes(name)||/^assets\/(?:index|nearby)-[\w-]+\.(js|css)$/.test(name)),'Unexpected pilot artifact')
  const data=readFileSync(path)
  if(photos.includes(name))assert.deepEqual(data,readFileSync(resolve(root,'public',name)))
  else assert(!data.includes('private-photos'),'Private photo reference')
  files.set('/'+name,data)
 }
-for(const file of ['index.html',...photos])assert(files.has('/'+file))
+for(const file of ['index.html','social-preview.png',...photos])assert(files.has('/'+file))
 for(const name of originals)assert(files.get('/'+name.replace('.jpg','-card.jpg')).length<files.get('/'+name).length)
 console.log('Pilot originals, previews and artifact allowlist passed')
 
@@ -147,13 +147,13 @@ const server=createServer((req,res)=>{
   return res.end(files.get('/index.html').toString().replace('<head>','<head>'+test))
  }
  if(!files.has(req.url)){res.writeHead(404);return res.end()}
- res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':req.url.endsWith('.css')?'text/css':req.url.endsWith('.svg')?'image/svg+xml':'image/jpeg')
+ res.setHeader('Content-Type',req.url.endsWith('.js')?'text/javascript':req.url.endsWith('.css')?'text/css':req.url.endsWith('.svg')?'image/svg+xml':req.url.endsWith('.png')?'image/png':'image/jpeg')
  res.end(files.get(req.url))
 })
 server.listen(0,'127.0.0.1')
 await once(server,'listening')
 try{
- for(const width of [320,500,838,1366]){
+ for(const width of [320,360,390,430,500,587,768,838,1280,1366,1440]){
   const profile=await mkdtemp(resolve(tmpdir(),'vl-audit-'))
   try{
    const chrome=spawn(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'google-chrome',[

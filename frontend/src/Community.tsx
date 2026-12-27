@@ -41,7 +41,7 @@ export function CheckIn({id,now}:{id:number,now:number}){
   api<Report[]>(path,{signal:controller.signal}).then(r=>{if(!controller.signal.aborted){received(Date.now());set(r);fail(false)}}).catch(()=>{if(!controller.signal.aborted)fail(true)})
   return ()=>controller.abort()
  },[path,retry])
- return <section className="community"><h3>At this time · {bucket(asOf)}</h3>
+ return <section className="community" aria-label="Community check-ins"><h3>At this time · {bucket(asOf)}</h3>
  <p role="status">{failed?'Reports unavailable':reports?summary(reports,asOf):'Checking reports…'}</p>
  {failed&&<button onClick={()=>refresh(retry+1)}>Retry reports</button>}
  {reports&&reports.length>0&&<details><summary>Recent firsthand reports</summary>{reports.slice(0,10).map((r,i)=><p key={i}>{date(r.reported_at,true)} · {r.seating} {r.conversation} {r.outdoor_quieter===true?'· Quieter outdoors':r.outdoor_quieter===false?'· No quieter outdoors':''} {r.spend!=null?money(r.spend):''}</p>)}</details>}
@@ -64,7 +64,7 @@ export function CheckIn({id,now}:{id:number,now:number}){
  <label>Spend per person (₹, optional)<input inputMode="numeric" value={cost} onChange={e=>{if(amount(e.target.value))spend(e.target.value)}}/></label>
  <label className="consent"><input name="consent" type="checkbox" required/> I’m here and agree to publish these choices and the time for 30 days.</label>
  <button className="primary" disabled={status==='Sending…'}>Post check-in</button>
- </form><p role="status">{status}</p></details></section>
+ </form><p role="status" aria-atomic="true">{status}</p></details></section>
 }
 export function Copy({text,label}:{text:string,label:string}){
  const [state,set]=useState('')

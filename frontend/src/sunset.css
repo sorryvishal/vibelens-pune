@@ -1,8 +1,7 @@
-:root{--night:#081920;--sun:#ffb477;--foam:#83dfd1;--paper:#fff8ee;--slate:#16313b}
 body:has(.sunset){margin:0;padding:0;background:var(--night)}
-.sunset{background:radial-gradient(ellipse 72% 520px at 92% 0%,#295b59,transparent),radial-gradient(ellipse 62% 420px at 44% 0%,#183744,transparent);isolation:isolate;position:relative;min-height:100dvh;color:var(--paper);padding:0 4% 112px;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.sunset{background:radial-gradient(ellipse 72% 520px at 92% 0%,#295b59,#21494bc0 38%,#1837444d 73%,transparent),radial-gradient(ellipse 62% 420px at 44% 0%,#183744,transparent);isolation:isolate;position:relative;min-height:100svh;color:var(--paper);padding:0 4% 112px;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 .sunTop,.brand,.quick,.find,.pickTitle,.sunNav,.sunset button{display:flex;align-items:center}
-.exploreHeader{background:linear-gradient(105deg,var(--night),#214849);padding-bottom:65px}
+.exploreHeader{background:linear-gradient(105deg,var(--night),#102d35 46%,#1c4044 78%,#214849);padding-bottom:65px}
 .exploreHeader .wrap{position:relative}
 .brand span{color:var(--sun)}
 .sunTop{height:78px;gap:12px;width:min(94%,1180px);margin:auto}
@@ -47,8 +46,7 @@ body:has(.sunset){margin:0;padding:0;background:var(--night)}
 .sunset h2{font:650 25px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
 .pickTitle button{padding-inline:3px;color:var(--sun)}
 .sunset button:hover{background-color:#224550;color:white}
-.sunset :focus-visible{outline:none}
-.sunset button:focus-visible{box-shadow:0 0 18px 4px #83dfd177}
+
 .sunset .find button:focus-visible{background:var(--foam);color:var(--night)}
 .sunset button:active{transform:none}
 @media(forced-colors:active){.sunset :focus-visible{outline:2px solid Highlight}}
@@ -118,7 +116,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 [data-theme=dark] .sheet .close{background:#34515aec;color:white}
 .sheet .compact :is(input:not([type=checkbox]),select){border:0;border-radius:13px;margin:6px 0 0;min-height:46px}
 [data-theme=dark] .sheet .compact :is(input:not([type=checkbox]),select){background:#24444f}
-.sheet .compact :is(input:not([type=checkbox]),select):focus-visible{outline:none;box-shadow:0 0 16px #74daca73}
+.sheet .compact :is(input:not([type=checkbox]),select):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .quick{scroll-margin-top:16px}
 .placeGroups{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin:20px 0}
 .bundleTitle{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
@@ -155,7 +153,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .duo .categoryMark{height:90px;border-radius:14px}
 .mOpen .categoryMark{height:64px;width:clamp(54px,18vw,78px);border-radius:16px}
 .exploreSearch{margin:20px 0 10px;display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:24px;background:white}
-.exploreSearch input{min-width:0;flex:1;background:none!important;outline:none;border:0;height:48px;padding:0}
+.exploreSearch input{min-width:0;flex:1;background:none!important;border:0;height:48px;padding:0}
 .exploreSearch:focus-within{box-shadow:0 0 18px #41cab567}
 .venueIntro,.compareNote{padding:14px;border-radius:18px;background:#619d991a;margin-block:14px}
 .venueIntro p{margin:10px 0 2px}
@@ -206,7 +204,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .tiles,.placeRows,.searchRows{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .placeRows:has(>:only-child),.placeRows:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}
 .story{position:relative;min-width:0;scroll-margin-block:12px 110px}
-.sunset .storyOpen{width:100%;height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;position:relative;overflow:hidden;border-radius:20px;padding:0;gap:0;background:#122c35;color:#fff;text-align:left}
+.sunset .storyOpen{width:100%;height:100%;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;position:relative;overflow:hidden;border-radius:var(--radius-card);padding:0;gap:0;background:#122c35;color:#fff;text-align:left}
 .storyPhoto{display:block;position:relative;overflow:hidden;height:clamp(140px,13vw,194px)}
 .storyPhoto :is(img,.categoryMark){display:grid;width:100%;height:100%;object-fit:cover}
 .storyPhoto .categoryMark svg{width:56px;height:56px}
@@ -225,8 +223,14 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 .storyFacts span:first-child{color:#ffe1bf;font-weight:600}
 .tiles .storyOpen{min-height:clamp(252px,22vw,320px);justify-content:flex-end}
 .tiles .storyPhoto,.tiles .storyPhoto:after{position:absolute;inset:0;height:100%}
-.tiles .storyPhoto:after{content:'';background:linear-gradient(0deg,#05141afc 0%,#04131ad6 29%,transparent 76%)}
+.tiles .storyPhoto:after{content:'';background:linear-gradient(0deg,#041319 0%,#05151cf5 24%,#05151cd9 42%,#06171e88 64%,#06171e26 86%,transparent)}
 .tiles .storyText{position:relative;flex:none;padding:19px}
+/* A category symbol needs its own row when there is no photo behind the title. */
+.tiles .storyPhoto:has(.categoryMark){position:relative;flex:1 0 100px;height:auto}
+.tiles .storyPhoto:has(.categoryMark)::after{content:none}
+.tiles .storyPhoto .categoryMark{position:absolute;inset:0;padding-top:36px}
+.tiles .storyPhoto .categoryMark svg{width:clamp(38px,5vw,56px);height:auto}
+.tiles .storyOpen:has(.categoryMark) .storyText{background:linear-gradient(#102731,#081920);padding-top:12px}
 .tiles .storyText strong{font-size:clamp(20px,1.9vw,29px)}
 .tiles .storyText small,.tiles .storyFacts{color:white;text-shadow:0 1px 5px #06111b}
 .tiles .storyArea{color:#b2fff1}
@@ -252,7 +256,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
  .storyLabel{font-size:11px;top:10px;left:8px;padding:5px 8px}
  .sunset .storySave{right:4px;top:4px}
  .storySave svg{width:18px}
- .tiles .storyPhoto:after{background:linear-gradient(0deg,#041318 0%,#041318cd 44%,transparent 85%)}
+ .tiles .storyPhoto:after{background:linear-gradient(0deg,#041318 0%,#041318f5 30%,#041318c9 54%,#04131838 80%,transparent)}
  .tiles .storyText,.storyText{padding:11px}
  .storyText strong,.tiles .story:not(:first-child) strong{font-size:17px}
  .storyFacts{padding-top:5px}
@@ -304,7 +308,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
  .pickTitle .refreshPicks{width:44px;height:44px}
 }
 @media(prefers-reduced-motion:no-preference){
- .tiles .story{animation:placeIn .35s ease-out both}
+ .tiles .story{isolation:isolate;animation:placeIn .35s ease-out both}
  .tiles .story:nth-child(2){animation-delay:45ms}
  .tiles .story:nth-child(3){animation-delay:90ms}
  @keyframes placeIn{from{opacity:0;transform:translateY(8px)}}

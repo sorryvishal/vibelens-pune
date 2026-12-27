@@ -4,6 +4,35 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {randomBytes} from 'node:crypto'
 import {gateway} from './gateway.mjs'
+import {mkdtemp,copyFile,unlink,rmdir} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+
+test('public preview uses the configured origin and never includes invitation data',async t=>{
+ const dist=await mkdtemp(join(tmpdir(),'vl-preview-'))
+ const files=['index.html','social-preview.png']
+ t.after(async()=>{
+  for(const name of files)await unlink(join(dist,name))
+  await rmdir(dist)
+ })
+ for(const name of files)await copyFile(new URL('../frontend/'+(name.endsWith('.png')?'public/':'')+name,import.meta.url),join(dist,name))
+ let handle
+ const server=createServer((req,res)=>handle(req,res)).listen(0,'127.0.0.1')
+ t.after(()=>server.close())
+ await once(server,'listening')
+ const host='127.0.0.1:'+server.address().port
+ handle=gateway(host,'test',undefined,undefined,{dist})
+ const read=path=>fetch('http://'+host+path)
+ const room=await (await read('/plan/'+'a'.repeat(32)+'?budget=777&nickname=Secret')).text()
+ assert.equal(room,await (await read('/')).text())
+ assert(!room.includes('Secret')&&!room.includes('777')&&!room.includes('/plan/'))
+ assert(room.includes('property="og:url" content="https://'+host+'/"'))
+ assert.equal(room.split('content="https://'+host+'/social-preview.png"').length,3)
+ const image=await read('/social-preview.png')
+ assert.equal(image.headers.get('content-type'),'image/png')
+ assert.equal(Buffer.from(await image.arrayBuffer()).readUInt32BE(16),1200)
+ assert.equal((await read('/unknown.png')).status,404)
+})
 
 test('account origin, CSRF, service and browser credentials stay separate',async t=>{
  const start=async handler=>{

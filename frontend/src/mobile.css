@@ -10,7 +10,7 @@
   background:linear-gradient(150deg,#183744,var(--night)) fixed
  }
  body:has(.mobileHome){padding:0;margin:0}
- .mobileHome{padding:22px clamp(12px,4.6vw,24px) calc(108px + env(safe-area-inset-bottom));color:var(--ink);font-size:14px}
+ .mobileHome{padding:22px var(--edge) calc(108px + env(safe-area-inset-bottom));color:var(--ink);font-size:14px}
  .mTop,.mHeading,.mSearch,.mSearch label,.mTabs,.mList article,.mPicks,.mSettings{display:flex;align-items:center;gap:10px}
  .mTop,.mHeading{justify-content:space-between}
  .mobileHome .dropdown{position:relative;width:auto;z-index:4}
@@ -33,24 +33,24 @@
  .mobileHome .mList article{background:var(--tile);border:none;border-radius:23px;padding:9px 11px 9px 9px;box-shadow:var(--lift);gap:4px;min-width:0}
  .mList .mOpen{padding:0;flex:1;min-width:0;text-align:left;justify-content:start;gap:13px;line-height:1.35;border-radius:16px;color:var(--ink);overflow-wrap:anywhere}
  .mOpen img{width:clamp(58px,19.5vw,82px);height:70px;object-fit:cover;border-radius:16px;flex:none}
- .mOpen b{font-size:15px;letter-spacing:-.03em}
- .mOpen small{font-size:12px;margin:3px 0;color:inherit}
+ .mOpen b{font-size:var(--body);letter-spacing:-.03em}
+ .mOpen small{font-size:var(--caption);margin:3px 0;color:inherit}
  .mPrice{font-size:13px;color:var(--accent)}
- .mPrice small{display:inline;font-size:11px;margin-left:5px}
+ .mPrice small{display:inline;font-size:var(--caption);margin-left:5px}
  .mList .mPick{width:44px;height:44px;padding:0;flex:none;background:var(--wash);color:var(--accent);font-size:21px}
  .mList .mPick[aria-pressed=true]{background:#075e55;color:white}
- .mobileHome .hint{font-size:12px;color:inherit;margin-top:24px}
+ .mobileHome .hint{font-size:var(--caption);color:inherit;margin-top:24px}
  .mSettings,.mPicks{flex-wrap:wrap;margin:12px 0}
  .mSettings button,.mDetail>button{background:var(--wash);color:var(--ink);margin:3px 0}
  .mDetail{margin:15px 0}
  .mNav{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));inset-inline:4.6%;height:66px;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:0;z-index:10;background:#033236;border-radius:36px;box-shadow:0 5px 18px #022f3140}
- .mNav button{padding:3px 0;height:50px;flex-direction:column;gap:2px;background:none;color:white;font-size:11px}
+ .mNav button{padding:3px 0;height:50px;flex-direction:column;gap:2px;background:none;color:white;font-size:var(--caption)}
  .mNav button[aria-current]{background:white;color:#033236}
  .mNav svg,.mTop svg{width:18px;height:18px}
  @media(max-width:365px){
   .mobileHome{padding-inline:12px}
   .mTabs{gap:4px}
-  .mTabs button{font-size:12px}
+  .mTabs button{font-size:var(--caption)}
   .mList .mOpen{gap:8px}
  }
  @media(max-height:650px){

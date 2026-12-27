@@ -18,6 +18,8 @@ import './upgrade.css'
 import './sections.css'
 import './mobile.css'
 import './sunset.css'
+import './tokens.css'
+import {updateMetadata,type View} from './metadata'
 import {hours,scheduledNow} from './outing'
 
 const pilot=import.meta.env.MODE==='pilot'
@@ -222,7 +224,7 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
  {!data.observations.length&&<p>{pilot?'No private notes yet.':'No reviews yet.'}</p>}
  {data.observations.map(o=><div className="report" key={o.id}>
  <p>Spend {money(o.actual_spend_inr)}</p>
- {o.note&&<p>{o.note}</p>}</div>)}
+ {o.note&&<blockquote>{o.note}</blockquote>}</div>)}
  </>}</>
 }
 
@@ -498,6 +500,10 @@ export default function App(){
  const friendsCard=<button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
  const [first,second]=totals
  const difference=first?.total!=null&&second?.total!=null?first.total-second.total:null
+ const activeView:View=accountOpen?'account':place?'venue':editing?'planner':comparing?'compare':
+  friends?'friends':only?'saved':choosing?'compare':
+  term||(home&&(plan.area||plan.category||plan.budget||openNow||radius))?'results':home?'home':'explore'
+ useEffect(()=>updateMetadata(activeView,place?.name),[activeView,place?.name])
  const syncButton=<button className="syncAction" onClick={()=>openAccount(true)}>Sync across devices</button>
  const closeAccount=()=>{openAccount(false);setEntry(null)}
  const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
@@ -672,7 +678,7 @@ export default function App(){
  {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} sync={syncButton} venues={all} code={code} enter={room} fares={fares} renderFare={id=><Fare value={fares[id]??''} onApply={s=>change({...fares,[id]:s})}/>}/></Modal>}
  {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
  {totals.length===2&&<p className="compareNote" aria-live="polite">{difference===null?'Check venue prices and add both round-trip fares to compare totals.':difference===0?'Both outings cost the same per person.':(difference<0?first:second).v.name+' costs '+money(Math.abs(difference))+' less per person including travel.'}</p>}
- <div className="duo">{totals.map(({v,total,status})=><section key={v.id}>
+ <div className="duo" role="group" aria-label="Per-person cost comparison">{totals.map(({v,total,status})=><section key={v.id}>
  <VenueMedia v={v}/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
  <Hours venue={v} now={now}/>
  <small>Venue / person</small><b>{money(v.avg_spend_inr)}</b>
