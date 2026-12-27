@@ -1,3 +1,4 @@
+import {FeedbackForm} from './motion/validation'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {account,type Profile} from './auth'
 import {mergeGuest,type Choices,type Snapshot} from './guestMerge'
@@ -75,12 +76,12 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
    {unavailable&&<p>Email registration and recovery are unavailable. Existing accounts can still sign in.</p>}
    {action==='register'&&<p>Verify your email before choosing a password. Keep this tab open to resume your plan.</p>}
    {action==='delete'&&<p>Confirm with your password. This permanently deletes your account, sessions and synced data. Public check-ins and guest room activity are separate.</p>}
-   <form key={action} onSubmit={submit} aria-describedby={error?'accountError':undefined}>
+   <FeedbackForm key={action} onSubmit={submit} aria-describedby={error?'accountError':undefined}>
     {needsEmail&&<label>Email<input name="email" autoComplete="email" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} aria-describedby={error?'accountError':undefined}/></label>}
     {current&&<label>Current password<input name={action==='login'?'password':'current'} required type="password" autoComplete="current-password" aria-describedby={error?'accountError':undefined}/></label>}
     {['verify','reset','change'].includes(action)&&<label>New password (at least 12 characters)<input required name="password" type="password" minLength={12} autoComplete="new-password" aria-describedby={error?'accountError':undefined}/></label>}
     <button className="primary">{labels[action]}</button>
-   </form>
+   </FeedbackForm>
    {action==='login'&&!unavailable&&<>
     <button onClick={()=>go('register')}>Create account</button>
     <button onClick={()=>go('forgot')}>Forgot password?</button>

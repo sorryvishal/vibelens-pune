@@ -1,0 +1,95 @@
+.shimmerText{display:inline-block;vertical-align:middle}
+.shimmerText>span{display:none}
+/* Base styles remain usable when effects are disabled. */
+.numberPop,.digit,.swap,.swap>span,.lineMask,.lineMask>span,.dissolve span{display:inline-block}
+.numberPop{font-variant-numeric:tabular-nums;white-space:nowrap}
+.digit{position:relative}
+.digit[data-count]{color:transparent}
+.digit[data-count]::before{position:absolute;inset:0;content:attr(data-count);color:var(--digit-color)}
+.swap{position:relative;max-width:100%;vertical-align:middle;min-height:1.35em}
+.swapOld{position:absolute;inset:0 auto auto 0;pointer-events:none;width:100%;overflow:hidden;max-height:100%}
+.iconSwap{width:1.35em;height:1.35em;line-height:1.35;text-align:center}
+.iconSwap .swapOld{inset:0}
+.lineMask{overflow:hidden;vertical-align:bottom;padding:.08em;margin:-.08em}
+.lineMask>span{vertical-align:top}
+.successMark{margin-right:6px;vertical-align:middle;color:var(--green)}
+.find,.detailSave,.community .primary{position:relative}
+.detailSave[aria-pressed=true] svg{fill:currentColor}
+.find:has(.dissolve) input::placeholder{opacity:0}
+.dissolve{position:absolute;pointer-events:none;overflow:hidden;white-space:pre;display:flex;align-items:center;color:white;text-shadow:0 3px 5px #08192099}
+.burst{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:visible}
+.burst i{position:absolute;left:50%;top:50%;background:var(--sun)}
+.burst i:nth-child(3n+1){background:var(--foam)}
+.burst i:nth-child(3n+2){background:#e47856}
+.motionError{display:block;font-size:var(--caption);color:var(--alert);font-weight:600;overflow-wrap:anywhere}
+form [aria-invalid=true]{outline:2px solid var(--alert);box-shadow:inset 0 0 0 2px var(--alert)!important}
+.fare:has(.motionError) button{position:static}
+.checkMotion{position:relative;display:inline-grid;place-items:center;width:22px;height:22px;flex:none}
+.sheet .consent .checkMotion input{appearance:none;width:22px;height:22px;min-height:0;padding:0;margin:0;background:var(--surface);border:2px solid currentColor;border-radius:6px}
+.sheet .consent .checkMotion input:checked{background:#075d4e;border-color:var(--green)}
+.checkMotion svg{position:absolute;width:20px;height:20px;pointer-events:none}
+.checkMotion input:not(:checked)+svg{visibility:hidden}
+.sheet .consent:has(:checked){color:var(--green)}
+@media(forced-colors:active){
+ .sheet .consent .checkMotion input{appearance:auto}
+ .checkMotion svg{display:none}
+}
+.dropdown .pop{filter:none;transform:none}
+.dropdown .pop[inert],.dropdown .pop.above[inert]{transform:scale(.92);filter:blur(4px)}
+:is(.pickTitle,.bundleTitle) button:has(svg:last-child),.body button.view{gap:4px}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ :is(.pickTitle,.bundleTitle,.body) .arrowTip{transform-origin:20px 12px;transition:transform .22s}
+ :is(.pickTitle,.bundleTitle,.body) button:hover .arrowTip{transform:scale(.86,1.12)}
+ .sunset .storyOpen,.cover button:first-child{transition:transform .55s var(--settle,ease-out);transform-origin:center}
+ .sunset .storyOpen[data-lean],.cover[data-lean] button:first-child{
+  transform:perspective(1000px) rotateX(var(--pitch)) rotateY(var(--yaw)) scale(1.02);
+  transition-duration:100ms;transition-timing-function:ease-out
+ }
+ .storyOpen::after,.cover button:first-child::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at var(--light,50% 50%),white,transparent 55%);transition:opacity .2s
+ }
+ .storyOpen[data-lean]::after,.cover[data-lean] button:first-child::after{opacity:.18}
+ :is(.pickTitle,.bundleTitle) button:not(.refreshPicks):hover svg,.body button.view:hover svg{
+  transform:translate(6px,-2px)
+ }
+ :is(.pickTitle,.bundleTitle) button:not(.refreshPicks) svg,.body button.view svg{transition:transform .22s;transform-origin:left center}
+}
+@media(prefers-reduced-motion:no-preference){
+ .dropdown .pop{
+  transition:transform .28s cubic-bezier(.18,.84,.31,1.15),filter .24s,opacity .24s,visibility 0s
+ }
+ .dropdown .pop[inert]{transition:transform .14s,filter .14s,opacity .14s,visibility 0s .14s}
+ .dropdown .pop:not([inert]) button{animation:menuChoice .2s both}
+ .dropdown .pop:not([inert]) button:focus-visible{animation:none}
+ .lineMask>span{animation:lineReveal .45s both}
+ .digit{animation:digitRise .25s both}
+ .motionError{animation:fieldMessage .22s both}
+ .successMark{animation:confirmPop .42s both}
+ .successMark path,.checkMotion input:checked+svg path{stroke-dasharray:1;animation:traceCheck .28s .08s both}
+ .checkMotion input:checked+svg path{animation-duration:.22s;animation-delay:0s}
+ .checkMotion:has(:checked){animation:checkPop .22s}
+ .loadingPlaces i,.shimmerText{position:relative;overflow:hidden}
+ .loadingPlaces i::after{
+  content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 25%,#ffffff66 50%,transparent 75%);
+  animation:shine 1.6s infinite
+ }
+ .shimmerText{width:fit-content}
+ .shimmerText>span{filter:blur(.4px);display:block;position:absolute;inset:0;padding:inherit;pointer-events:none;mask-image:linear-gradient(105deg,transparent 12%,black,transparent 88%);animation:shine 1.6s linear infinite}
+ .shimmerText>span>span{display:block;color:transparent;background:linear-gradient(90deg,var(--sun),var(--foam));background-clip:text;animation:shine 1.6s linear infinite reverse}
+ .tiles .story,.grid article,.mList article,.searchRows .story{animation:loaded .3s both}
+ .tiles .story:nth-child(2),.grid article:nth-child(3n+2),.mList article:nth-child(3n+2){animation-delay:35ms}
+ .tiles .story:nth-child(3),.grid article:nth-child(3n),.mList article:nth-child(3n){animation-delay:70ms}
+}
+@keyframes menuChoice{from{opacity:0;transform:translateY(4px)}}
+@keyframes lineReveal{from{opacity:0;filter:blur(6px);transform:translateY(12px)}}
+@keyframes loaded{from{opacity:0;filter:blur(8px);transform:scale(.99)}}
+@keyframes digitRise{from{opacity:0;filter:blur(4px);transform:translateY(8px)}}
+@keyframes fieldMessage{from{opacity:0;filter:blur(4px)}}
+@keyframes confirmPop{from{transform:scale(.6)}55%{transform:scale(1.08);filter:drop-shadow(0 0 6px var(--foam))}to{transform:scale(1)}}
+@keyframes traceCheck{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes checkPop{50%{transform:scale(1.06)}}
+@keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){
+ .dropdown .pop[inert],.dropdown .pop.above[inert]{transform:none;filter:none}
+}

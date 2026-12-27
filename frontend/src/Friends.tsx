@@ -1,3 +1,5 @@
+import {LoadingText} from './motion/Feedback'
+import {FeedbackForm} from './motion/validation'
 import {useState,useEffect,type ReactNode} from 'react'
 import {api,ApiError,money,date,type Venue} from './api'
 import {Copy} from './Community'
@@ -74,15 +76,15 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  return <><h2 id="title">{room?.title||'Plan with friends'}</h2>
  {error&&<p role="alert">{error}</p>}
  {readError&&<p role="alert">{readError}</p>}
- {!code?<form className="compact" onSubmit={async e=>{
+ {!code?<FeedbackForm className="compact" onSubmit={async e=>{
   e.preventDefault()
   const result=await send('rooms',{title:new FormData(e.currentTarget).get('title')})
   if(result?.code)enter(result.code)
  }}>
  <label>Outing name<input name="title" pattern=".*\S.*" title="Enter an outing name" required maxLength={60} placeholder="Saturday catch-up"/></label>
  <small>Anyone with the invite link can see the room and join. Use nicknames only. Rooms expire in 48 hours.</small>
- <button className="primary" disabled={busy}>Create invite</button></form>:!room?
- readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status">Opening room…</p>:<>
+ <button className="primary" disabled={busy}>Create invite</button></FeedbackForm>:!room?
+ readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status"><LoadingText>Opening room…</LoadingText></p>:<>
  {sync}
  <div className="roomInfo">
  <small>Expires {date(room.expires,true)} IST · Up to 20 friends</small>
@@ -91,7 +93,7 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  </div>
  <p>{room.access==='view'?'View only. You cannot join or vote.':'Invitees can join and edit their own choices in this tab. View-only links allow reading only.'}</p>
  <p>Anyone with the link can see names, budgets, preferences and votes. Use a nickname.</p>
- {room.access!=='view'&&<form className="compact" onSubmit={e=>{
+ {room.access!=='view'&&<FeedbackForm className="compact" onSubmit={e=>{
   e.preventDefault()
   const f=new FormData(e.currentTarget)
   const area=String(f.get('area')),category=String(f.get('category'))
@@ -106,7 +108,7 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  <label>Category<select name="category"><option value="">Any</option><option value="cafe">Café</option><option value="food">Food</option><option value="movie">Cinema</option></select></label>
  <label>Preferred atmosphere<select name="vibe"><option value="">Any</option><option>Quiet</option><option>Lively</option><option>Loud</option></select></label>
  {mine?.vote!=null&&<small>Updating preferences clears your vote if the place no longer fits.</small>}
- <button className="primary" disabled={busy}>{mine?'Update preferences':'Join plan'}</button></form>}
+ <button className="primary" disabled={busy}>{mine?'Update preferences':'Join plan'}</button></FeedbackForm>}
  {people.length>0&&<><h3>Group limit · {money(limit)} each</h3>
  {people.map((m,i)=><p key={i}>{m.nickname} · {money(m.budget)} {[m.area,m.category,m.vibe].filter(Boolean).join(' · ')}</p>)}
  <small>{vibes.length>1?'Mixed atmosphere preferences. ':vibes.length?'Preferred atmosphere: '+vibes[0]+'. ':''}These options use area, category and venue price. Atmosphere and other people’s fares are unknown. Places without prices are excluded.</small>

@@ -4,7 +4,6 @@ header{background:radial-gradient(ellipse at 88% 82%,#308875,transparent 49%),li
 
 header nav{border-bottom:1px solid #ffffff24}
 
-.cover button:first-child:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--light,50% 50%),#fffff52b,transparent 55%);opacity:0;transition:opacity .25s}
 
 .close,.dock button,.dropdown button,.options button,.view,.options span,summary{min-height:44px;min-width:44px}
 
@@ -16,18 +15,15 @@ main.wrap{scroll-margin-top:16px}
 
 article{background:white;box-shadow:0 6px 24px #1034290a}
 .cover{perspective:850px}
-.cover button:first-child{position:relative;transition:transform .28s var(--curve);transform-origin:bottom}
-.cover span{background:#082b25db}
+.cover button:first-child{position:relative}
+.cover>span{background:#082b25db}
 .view{background:#dcf7e9;padding:10px 16px}
 .sheet{padding-bottom:max(24px,env(safe-area-inset-bottom))}
 .close{position:sticky;top:8px;z-index:2;box-shadow:0 2px 10px #082e2820}
 button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 header button:focus-visible{outline-color:#d2ffb9}
 
-@media(hover:hover){
-.cover button:first-child:hover:after{opacity:1}
- .cover:hover button:first-child{transform:rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg)) scale(1.09)}
-}
+
 
 @media(max-width:760px){
  header nav{padding:12px 0;gap:8px}
@@ -57,7 +53,7 @@ header button:focus-visible{outline-color:#d2ffb9}
 .nearby small{margin-top:3px;line-height:1.4}
 .nearby button,.originToggle,.galleryLink{display:inline-flex;align-items:center;min-height:44px;border-radius:24px;padding:10px 15px;color:#07594b;background:#fffefa;font-weight:600;font-size:14px;text-decoration:none}
 .galleryLink,.originToggle{margin-top:10px;background:#def4ea}
-.nearby button:hover,.originToggle:hover,.galleryLink:hover{background:#b3eddb}
+@media(hover:hover) and (pointer:fine){.nearby button:hover,.originToggle:hover,.galleryLink:hover{background:#b3eddb}}
 @media(max-width:480px){.nearby{padding:12px;gap:6px}.nearby>svg{display:none}.nearby button{padding:8px;font-size:13px}}
 
 .bar .dropdown:has(>button[aria-expanded=true]){z-index:6}

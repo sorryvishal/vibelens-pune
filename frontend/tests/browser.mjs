@@ -91,10 +91,53 @@ async function checkImages(selector){
 }
 await width(1366,1080)
 await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
+await call('Page.enable')
+await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+ window.particles={save:0,publish:0}
+ const animate=Element.prototype.animate
+ Element.prototype.animate=function(...args){
+  if(this.closest('.burst'))window.particles[this.closest('.community')?'publish':'save']++
+  return animate.apply(this,args)
+ }
+ window.effectsSeen=new Set()
+ document.addEventListener('animationstart',e=>window.effectsSeen.add(e.animationName))
+`})
+// Hold only the first test navigation so even a fast local API exercises loading.
+const hold=await call('Page.addScriptToEvaluateOnNewDocument',{source:`
+ const unblock=new Promise(done=>window.showPlaces=done)
+ const originalFetch=window.fetch
+ window.fetch=async (...args)=>{
+  if(String(args[0]).includes('/venues'))await unblock
+  return originalFetch(...args)
+ }
+`})
 await call('Page.navigate',{url:local})
+await expectText('Loading places')
+await call('Page.removeScriptToEvaluateOnNewDocument',hold)
+const tileBoxes=()=>js(`Array.from(document.querySelectorAll('.tiles>*'),e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight])`)
+const skeleton=await tileBoxes()
+assert.equal(skeleton.length,3)
+assert(await js(`document.querySelector('.shimmerText').getAnimations({subtree:true}).length>0`))
+await js('showPlaces()')
 await expectText('Places in Pune')
 await expectText('Restaurants')
 await fits();await shot('Sunset')
+console.log('Placeholder and card boxes',skeleton,await tileBoxes())
+assert.deepEqual(await tileBoxes(),skeleton)
+await js(`document.querySelector('.tiles .storyOpen').dispatchEvent(new PointerEvent('pointermove',{pointerType:'touch',bubbles:true}))`)
+assert(await js('!document.querySelector("[data-lean]")'))
+assert(await js('effectsSeen.has("lineReveal") && effectsSeen.has("loaded")'))
+const hoverPoint=await js(`(()=>{
+ const b=document.querySelector('.pickTitle button:last-child'), r=b.getBoundingClientRect()
+ return {x:r.left+r.width/2,y:r.top+r.height/2,width:b.offsetWidth}
+})()`)
+await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:hoverPoint.x,y:hoverPoint.y})
+await delay(270)
+assert(await js(`(()=>{
+ const b=document.querySelector('.pickTitle button:last-child')
+ return b.offsetWidth===${hoverPoint.width} && getComputedStyle(b.querySelector('.arrowTip')).transform!=='none'
+})()`),'Arrow opens without resizing the button')
+await call('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1})
 await keyboardRing('.sunTop>button')
 await measureView('Places in Pune')
 await tap('.sunNav button:nth-child(4)')
@@ -110,7 +153,14 @@ assert(await js('[...document.querySelectorAll(".tiles img")].every(i=>i.loading
 assert(!requests.some(r=>r.url.includes('/assets/nearby-')))
 await checkImages('#picks img')
 await tap('.storySave');assert(await js('document.querySelector(".storySave").getAttribute("aria-pressed")==="true"'))
+assert.equal(await js('particles.save'),9)
 await tap('.storySave')
+assert.equal(await js('particles.save'),9)
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
+await tap('.storySave');await tap('.storySave')
+assert.equal(await js('particles.save'),9)
+assert(await js('!document.querySelector(".burst")'))
+await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]})
 for(const [w,h] of [[320,700],[390,844],[838,729],[1366,1080]]){
  await width(w,h);await fits()
  assert(await js('[...document.querySelectorAll(".placeGroups section")].every(s=>s.offsetWidth===s.parentElement.clientWidth)'))
@@ -194,11 +244,15 @@ await js(`for(let i=0;i<100;i++)document.querySelector('.quick .budget>button').
 await delay(310)
 assert(await js('document.querySelector(".quick .budget .pop").inert'))
 await fill('.find input','A'.repeat(400));await fits()
-await tap('.clearQuery')
+await js(`document.querySelector('.clearQuery').click()`)
+assert(await js(`document.activeElement.matches('.find input') && !document.activeElement.value && !!document.querySelector('.dissolve[aria-hidden=true]')`))
+await delay(330)
+assert(await js('!document.querySelector(".dissolve")'))
 for(const [w,h] of [[838,729],[390,844],[320,700]]){
  await width(w,h)
  await js("document.querySelector('.find input').focus()")
  await fill('.find input','cafe');await fits()
+ assert(await js(`document.querySelector('.numberPop')?.getAttribute('aria-label')==='8' && effectsSeen.has('digitRise')`))
  assert(await js(`[...document.querySelectorAll('.find>*')].every(e=>{
   const r=e.getBoundingClientRect(),f=e.parentElement.getBoundingClientRect()
   return Math.abs((r.top+r.bottom-f.top-f.bottom)/2)<1
@@ -289,9 +343,19 @@ await tap('.mOpen');await tap('.mDetail>button');await tap('.close');await delay
 await tap('.mNav button');await tap('.sunNav button:nth-child(2)');await tap('.mTabs button:nth-child(2)')
 await width(587,514);await fits();await shot('Restaurants-test')
 assert(await js('document.querySelector(".mList article:nth-child(2)").getBoundingClientRect().bottom<=document.querySelector(".mNav").getBoundingClientRect().top'))
-await tap('.mPick');await tap('.mList article:nth-child(2) .mPick')
+assert(await js(`(async()=>{
+ const b=document.querySelector('.mPick'),icon=b.querySelector('.iconSwap'),size=[b.offsetWidth,b.offsetHeight]
+ b.click();await Promise.resolve()
+ return icon.getAnimations({subtree:true}).length===2 && b.offsetWidth===size[0] && b.offsetHeight===size[1]
+})()`))
+await tap('.mList article:nth-child(2) .mPick')
 await click('Compare both');await fits();await tap('.close');await delay(250)
-await tap('.mPick');await tap('.mList article:nth-child(2) .mPick')
+assert(await js(`(async()=>{
+ const b=document.querySelector('.mPick'),icon=b.querySelector('.iconSwap'),size=[b.offsetWidth,b.offsetHeight]
+ b.click();await Promise.resolve()
+ return icon.getAnimations({subtree:true}).length===2 && b.offsetWidth===size[0] && b.offsetHeight===size[1]
+})()`))
+await tap('.mList article:nth-child(2) .mPick')
 await tap('.mNav button');await tap('.sunNav button:nth-child(2)');await width(360,800);await tap('.mFilter')
 await click('Deccan');await click('Café');await click('₹100');await tap('form .primary');await expectText('No matches within your budget')
 await tap('.notice button');await tap('.mNav button:last-child');await fits()
@@ -350,11 +414,13 @@ await fill('textarea','Test only <b>safe</b>')
 await call('Network.setBlockedURLs',{urls:['*/observations']})
 await tap('.report button')
 await expectText('Save not confirmed')
+assert(await js('!document.querySelector(".successMark")'))
 assert.equal(await js('document.querySelector("textarea").value'),'Test only <b>safe</b>')
 await call('Network.setBlockedURLs',{urls:[]})
 const prior=requests.length
 await tap('.report button')
 await expectText('Review saved locally.')
+assert(await js('!!document.querySelector(".successMark") && !particles.publish'))
 await tap('.close')
 await call('Page.reload');await expectText('Cafe Goodluck')
 await tap('article:has([aria-label="View Shrooms Cafe"]) .view');await expectText('Test only <b>safe</b>')
@@ -379,6 +445,11 @@ await tap('.compareBar .primary');await fits()
 await fill('.duo input','50');await tap('.duo .fare button')
 assert.equal(await js('document.querySelector(\'article:has([aria-label="View Cafe Goodluck"]) .fare input\').value'),'50')
 await expectText('₹300');await expectText('Copy WhatsApp summary')
+await js('Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async()=>{}}})')
+await click('Copy WhatsApp summary')
+await expectText('Copied')
+assert(await js('document.querySelector(".successMark").getAnimations({subtree:true}).length===0 && particles.publish===0'))
+await js('delete navigator.clipboard')
 await measureView('Compare places')
 await width(320,700);await fits();await shot('Compare-test')
 await width(1024,844)
@@ -414,7 +485,22 @@ for(const field of ['seating','voice','outside']){
  }
 }
 await fill('[name=seating]','Comfortable')
-await tap('[name=consent]');await tap('.community form button')
+await tap('.community form button')
+assert(await js(`document.querySelector('[name=consent]').getAttribute('aria-describedby')===document.querySelector('.community .motionError').id`))
+assert.equal(await js('particles.publish'),0)
+await keyboardRing('[name=consent]')
+for(const type of ['keyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:' ',code:'Space',windowsVirtualKeyCode:32})
+await delay(90)
+await call('Network.setBlockedURLs',{urls:['*/checkins','*/check-ins']})
+assert(await js('effectsSeen.has("traceCheck") && !document.querySelector(".community .motionError")'))
+await tap('.community form button')
+await expectText('Unable to post')
+assert(await js('document.querySelector(".community .swap").getAnimations({subtree:true}).length>0'))
+assert.equal(await js('particles.publish'),0)
+await call('Network.setBlockedURLs',{urls:[]})
+await tap('.community form button')
+await expectText('Check-in published')
+assert.equal(await js('particles.publish'),24)
 await expectText('Check-in published');await expectText('Reported 0 min ago');await disclosure('Recent firsthand reports');await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]})
 await tap('.close');await delay(200)
 await tap('.extras button');await fill('[name=title]','Test friends')

@@ -12,7 +12,7 @@ body:has(.sunset){margin:0;padding:0;background:var(--night)}
 .sunset .area{z-index:7}
 .sunset .pop{background:var(--slate);max-height:42vh;overflow:auto}
 .sunset .pop button{color:white}
-.sunset .pop button:is(:hover,[aria-pressed=true]){background:var(--foam);color:var(--night)}
+.sunset .pop button[aria-pressed=true]{background:var(--foam);color:var(--night)}@media(hover:hover) and (pointer:fine){.sunset .pop button:hover{background:var(--foam);color:var(--night)}}
 .sunset .dropdown>button,.quick>button,.sunTop>button{height:44px;background:#ffffff12;color:white;border:0;padding:0 18px;backdrop-filter:blur(14px)}
 .sunset .dropdown>button i{width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 2px 0 4px}
 .sunTop>button{padding:0;width:44px}
@@ -20,7 +20,7 @@ body:has(.sunset){margin:0;padding:0;background:var(--night)}
 .sunset h1{font-size:clamp(34px,4vw,56px);font-weight:720;line-height:1.1;letter-spacing:-.045em;margin:10px 0 20px}
 .sunset em{font-family:inherit;font-weight:700}
 .discover>p{font-size:clamp(18px,1.5vw,24px);margin-bottom:18px}
-.sunset .find{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:0;border-radius:36px;background:#b4dde01c;backdrop-filter:blur(22px);padding:6px 7px 6px 20px;transition:background-color .18s,box-shadow .18s}
+.sunset .find{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:0;border-radius:36px;background:#b4dde01c;backdrop-filter:blur(22px);padding:6px 7px 6px 20px;transition:transform .2s}
 .sunset .find:focus-within{background:#b4dde02b;box-shadow:0 0 28px #83dfd13b}
 .find>svg{width:22px;height:22px;color:#c4dfdf}
 .sunset .find input[type=search]{appearance:none;margin:0;min-width:0;width:100%;height:44px;line-height:1.25;border:0;border-radius:0;box-shadow:none;color:white;background:none;padding:0 12px;font-size:17px;caret-color:var(--foam)}
@@ -45,7 +45,7 @@ body:has(.sunset){margin:0;padding:0;background:var(--night)}
 .pickTitle{justify-content:space-between;margin:14px 0 8px}
 .sunset h2{font:650 25px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em}
 .pickTitle button{padding-inline:3px;color:var(--sun)}
-.sunset button:hover{background-color:#224550;color:white}
+@media(hover:hover) and (pointer:fine){.sunset button:hover{background-color:#224550;color:white}}
 
 .sunset .find button:focus-visible{background:var(--foam);color:var(--night)}
 .sunset button:active{transform:none}
@@ -174,7 +174,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
 
 [data-theme=dark] .body .view,[data-theme=dark] .cover .heart{color:#06292c;background:#ecfaf7}
 [data-theme=dark] .cover .heart[aria-pressed=true]{background:var(--sun);color:#1d282c}
-[data-theme=dark] .body .view:hover{background:var(--foam)}
+@media(hover:hover) and (pointer:fine){[data-theme=dark] .body .view:hover{background:var(--foam)}}
 [data-theme=dark] .exploreHeader{outline:0;border:none}
 [data-theme=dark] .exploreHeader:focus-visible{box-shadow:inset 0 0 12px #83dfd159}
 [data-theme=dark] .exploreSearch input,.mSearch input{font-weight:400}
@@ -269,10 +269,7 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
  .storyText strong,.tiles .story:not(:first-child) strong{font-size:15px}
  .storyText small,.storyFacts{font-size:11px}
 }
-@media(hover:hover) and (prefers-reduced-motion:no-preference){
- .storyPhoto img{transition:transform .48s cubic-bezier(.2,.65,.2,1)}
- .storyOpen:hover img{transform:scale(1.055)}
- .sunset .storyOpen{transition:transform .23s ease-out;transform:perspective(1400px) rotateX(calc(var(--pitch,0deg)*.35)) rotateY(calc(var(--yaw,0deg)*.35))}
+@media(hover:hover) and (pointer:fine){
  .sunset .storySave:hover{color:var(--night);background:#ffcb9d}
 }
 
@@ -307,16 +304,16 @@ dialog .sheet{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif
  .refreshPicks span{display:none}
  .pickTitle .refreshPicks{width:44px;height:44px}
 }
-@media(prefers-reduced-motion:no-preference){
- .tiles .story{isolation:isolate;animation:placeIn .35s ease-out both}
- .tiles .story:nth-child(2){animation-delay:45ms}
- .tiles .story:nth-child(3){animation-delay:90ms}
- @keyframes placeIn{from{opacity:0;transform:translateY(8px)}}
-}
+.tiles .story{isolation:isolate}
 
-.loadingPlaces>span{display:block;padding:16px 0}
+/* Reserve the scrollbar before the venue list arrives. */
+html:has(.sunset){scrollbar-gutter:stable}
+.loadingPlaces :is(.pickTitle,.mHeading){min-height:var(--control)}
+@media(min-width:761px) and (max-width:999px){.loadingPlaces .tiles i{min-height:clamp(252px,22vw,320px)}}
 .loadingPlaces i{display:block;border-radius:20px;background:currentColor;opacity:.09;min-height:clamp(260px,23vw,335px)}
-.loadingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.loadingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:21px}
+@media(min-width:761px){.loadingGrid i{aspect-ratio:1.88;width:100%;box-sizing:content-box;min-height:0;padding-bottom:330px}}
+@media(min-width:761px) and (max-width:1010px){.loadingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){
  .loadingPlaces .tiles i{min-height:215px}
  .loadingPlaces .tiles i:first-child{grid-column:1/-1;min-height:192px}

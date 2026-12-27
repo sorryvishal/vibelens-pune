@@ -3,7 +3,7 @@
 .collection h3{font:italic clamp(26px,3.2vw,42px)/1.2 Georgia,serif;letter-spacing:-.04em;scroll-margin-top:24px;color:var(--green)}
 .collection h3 span{display:inline-block;vertical-align:middle;font:600 var(--label) var(--font-ui);letter-spacing:0;border-radius:20px;background:#aaf6d54d;padding:5px 10px}
 .collection>.line button{font-size:14px;color:var(--green);min-height:44px}
-.collection>.line button:hover{color:#082e28}
+@media(hover:hover) and (pointer:fine){.collection>.line button:hover{color:#082e28}}
 .budgetState{display:block;margin:6px 0;font-weight:600}
 .budgetState.fits{color:var(--green)}
 .budgetState.over{color:var(--alert)}
