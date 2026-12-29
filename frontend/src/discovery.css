@@ -1,0 +1,114 @@
+/* Home collections share the same width and hit areas as the quick filters. */
+.routes,.planPair,.planTabs,.itinerary form,.planRow,.costPanel .mDetail{display:grid;gap:var(--space-3);min-width:0}
+.routes{grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 26px}
+.loadingPlaces .routes span{height:48px;border-radius:var(--radius-field);background:#ffffff10}
+/* Resizing the distance trigger can reflow its whole row during dismissal.
+   Keep the fading menu pinned to the same viewport coordinates. */
+.sunset .quick .dropdown .pop{position:fixed}
+.sunset .quick .dropdown .pop[inert]:not([data-placement]){top:0;right:0}
+.sunset .routes button,.sunset .agendaLink,.sunset .changeFilters{
+ color:var(--paper);background:#162e37;border-radius:var(--radius-field);
+ min-height:48px;font-weight:560;text-align:left;gap:10px;justify-content:flex-start;
+ line-height:1.25;padding:12px clamp(10px,1.6vw,20px)
+}
+.routes button svg,.agendaLink svg{color:var(--foam);flex-shrink:0}
+.routes button:nth-child(even) svg,.agendaLink svg{color:var(--sun)}
+.sunset .changeFilters{color:var(--night);background:var(--sun)}
+.planPair{grid-template-columns:2fr 1fr;margin:20px 0}
+.planPair .friendsBanner,.sunset .agendaLink{margin:0;border-radius:var(--radius-card);min-height:78px}
+.sunset .agendaLink{background:linear-gradient(120deg,#35403d,#203139);font-size:18px;padding:14px 6%}
+.agendaLink svg{height:32px;width:32px}
+.agendaLink small{display:block;color:#f9dec2;margin-top:3px;font-size:var(--caption)}
+.mSearch .mAgenda{background:var(--tile);color:var(--ink);margin:0;flex:0 0 44px;width:44px;height:44px;padding:0}
+.mSearch:has(.mAgenda){gap:7px}
+.visitInfo{padding:2px 14px;background:var(--surface-soft);border-radius:var(--radius-card)}
+.visitInfo details+details{border-top:1px solid color-mix(in srgb,currentColor 15%,transparent)}
+.sunset .storyOpen{background:#122a33}
+.sunset .storyText{gap:5px}
+.sunset .storyArea svg{flex-shrink:0}
+.storyText .storyFacts{align-items:baseline}
+.storyFacts span{overflow-wrap:anywhere}
+.sunset .storySave[aria-pressed=true]{color:var(--sun);background:#07191df0}
+.sunset .placeGroups{gap:clamp(20px,3vw,36px)}
+/* Typographic covers signal a missing photo without inventing an interior. */
+.storyPhoto .categoryMark{
+ background:radial-gradient(ellipse at 85% 10%,#377970,transparent 65%),linear-gradient(125deg,#173537,#11444a);
+ color:#beffed
+}
+.storyPhoto .categoryMark.food{
+ background:radial-gradient(ellipse at 85% 10%,#965638,transparent 68%),linear-gradient(125deg,#482e2b,#5f4030);
+ color:#ffdfbe
+}
+.storyPhoto .categoryMark.movie{
+ background:radial-gradient(ellipse at 80% 0%,#76546c,transparent 68%),linear-gradient(130deg,#242638,#3b3549);
+ color:#ffe4cf
+}
+.storyPhoto .categoryMark:before,.storyPhoto .categoryMark:after{
+ content:"";position:absolute;inset:-55% -24% 8% 33%;border-radius:50%;
+ border:1px solid #ffffff27;box-shadow:0 0 0 13px #ffffff07,0 0 0 27px #ffffff06;pointer-events:none
+}
+.storyPhoto .categoryMark:after{inset:40% 45% -75% -21%}
+.storyPhoto .venueWord{
+ position:absolute;bottom:10px;left:10px;right:10px;text-align:center;font-size:12px;
+ font-weight:640;letter-spacing:.12em;text-transform:uppercase;color:#fff;text-shadow:0 1px 4px #051a22
+}
+.storyPhoto:has(.venueWord) .categoryMark svg{width:40px;height:40px}
+.tiles .storyPhoto .venueWord{display:none}
+.tiles .storyPhoto:has(.categoryMark){min-height:110px}
+.placeRows .storyPhoto:has(.venueWord){height:clamp(110px,10vw,142px)}
+.storyPhoto .categoryMark{overflow:hidden;position:relative}
+.sunset .priceNote{color:var(--muted)}
+@media(hover:hover) and (pointer:fine){
+ .sunset .routes button:hover,.sunset .agendaLink:hover{background:#244751}
+}
+.itinerary form{margin:18px 0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.itinerary :is(input,select){width:100%;min-width:0;min-height:46px;box-sizing:border-box}
+.itinerary input[type=date]{appearance:none}
+.itinerary form button{grid-column:1/-1}
+.planTabs{grid-template-columns:repeat(3,minmax(0,1fr));background:var(--surface-soft);padding:4px;gap:2px;border-radius:var(--radius-field)}
+.planTabs button,.planRow button{min-height:44px;color:inherit;background:transparent;font-size:var(--label);padding:6px}
+.planTabs button{border-radius:11px}
+.planTabs button[aria-pressed=true]{color:var(--night);background:var(--foam)}
+.planRow{grid-template-columns:1fr auto auto;align-items:center;gap:4px;margin-top:10px}
+.planRow button:first-child{display:block;text-align:left;overflow-wrap:anywhere;min-width:0}
+.planRow small{display:block;font-weight:450}
+.planRow button:last-child{grid-column:3;color:var(--alert)}
+.planRow+.planRow{border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.sheet .costPanel{padding:16px;background:var(--surface-soft);border-radius:var(--radius-card);margin:16px 0}
+.sheet .costPanel h3{margin:0 0 12px;font-size:1.22rem}
+.sheet .costPanel p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap;margin:5px 0}
+.costPanel .mDetail{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0 0;gap:8px}
+.costPanel .mDetail :is(.fare,p,.visitAction){grid-column:1/-1}
+.costPanel .mDetail p{border-top:1px solid color-mix(in srgb,currentColor 20%,transparent);padding-top:12px}
+.costPanel .mDetail>button{border-radius:var(--radius-field);margin:0;background:var(--surface);color:inherit;padding:10px;font-size:var(--label)}
+.costPanel .mDetail .visitAction,.itinerary .primary:enabled{background:var(--sun);color:var(--night)}
+.costPanel .mDetail button[aria-pressed=true]{color:var(--night);background:var(--foam)}
+.costPanel .fare{margin:0}
+.costPanel .fare input{background:var(--surface)}
+.sheet:has(.placeTitle) .venueIntro{display:grid;gap:5px;clear:both}
+.sheet .venueIntro p{margin:0}
+.sheet .venueIntro details{margin:2px 0}
+.sheet .venueIntro .detailMedia{border-radius:var(--radius-field);overflow:hidden}
+.sheet .venueIntro .detailMedia img{height:clamp(132px,24svh,215px);object-fit:cover}
+.sheet:has(.placeTitle)>.close,.sheet:has(.itinerary)>.close{position:sticky;top:4px;z-index:2}
+@media(max-width:760px){
+ .loadingPlaces .routes span{height:44px}
+ .routes{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 18px}
+ .sunset .routes button{min-height:44px;font-size:13px;padding:9px;gap:7px}
+ .routes button svg{width:17px}
+ .planPair{grid-template-columns:1.35fr 1fr;gap:8px;margin:12px 0}
+ .planPair .friendsBanner,.sunset .agendaLink{padding:12px;gap:8px;font-size:15px;border-radius:16px;min-height:70px}
+ .planPair .friendsBanner svg:first-child,.sunset .agendaLink svg{width:24px;height:24px}
+ .planPair .friendsBanner svg:last-child,.planPair small{display:none}
+ .storyPhoto .venueWord{font-size:10px;letter-spacing:.07em;bottom:8px}
+ .storyPhoto:has(.venueWord) .categoryMark svg{width:32px;height:32px}
+ .sheet .costPanel{padding:12px}
+}
+@media(max-width:480px){
+ .itinerary form{grid-template-columns:minmax(0,1fr)}
+ .planTabs button{font-size:13px;padding:4px}
+ .itinerary input[type=date]{line-height:1.4}
+ .planRow{grid-template-columns:minmax(0,1fr) auto}
+ .planRow button:first-child{grid-column:1/-1}
+ .planRow button:last-child{grid-column:2}
+}

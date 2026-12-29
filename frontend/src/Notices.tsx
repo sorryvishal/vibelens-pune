@@ -58,6 +58,7 @@ function Storage(){
   <h3>Sign-in cookie</h3>
   <p>Signing in sets <code>__Host-vl</code> for up to seven days. It identifies a server session and uses Secure, HttpOnly and SameSite=Lax. Sign out to end that session. Browsing as a guest does not require it.</p>
   <h3>Saved on this browser</h3>
+  <p>My plans stores venue IDs and optional Pune dates in this browser. Anyone using the same browser profile can see them. They stay here until you remove them in My plans or clear site data. They are not included in account sync or shared links.</p>
   <p>Saved places and applied return fares use local storage until cleared. In Explore, use Clear saved places &amp; fares. On mobile open Edit plan and settings first. Clearing local data does not remove a synced copy or sign you out.</p>
   <h3>In this tab</h3>
   <p>Joining a room uses a tab key to update your entry. Losing it can prevent edits. Requesting an account email can temporarily store your current view, search and plan, including an invitation path, to restore your place for up to 30 minutes.</p>
