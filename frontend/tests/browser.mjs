@@ -8,7 +8,10 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import assert from 'node:assert/strict'
+import strict from 'node:assert/strict'
+// Supplying the message prevents Node's assertion formatter from parsing
+// an incomplete multiline browser expression and hiding the failing line.
+const assert=Object.assign((ok,message)=>strict(ok,message??'Browser condition failed'),strict)
 const chromeProfile=mkdtempSync(join(tmpdir(),'vl-ui-'))
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless','--disable-background-networking','--no-first-run','--no-default-browser-check',
@@ -186,6 +189,23 @@ assert.equal(await js('document.querySelectorAll("#picks img").length'),3)
 assert(await js('[...document.querySelectorAll(".tiles img")].every(i=>i.loading==="eager") && [...document.querySelectorAll(".placeRows img")].every(i=>i.loading==="lazy")'))
 assert(!requests.some(r=>r.url.includes('/assets/nearby-')))
 await checkImages('#picks img')
+await click('Desserts')
+await expectText('Theobroma')
+assert(await js('[...document.querySelectorAll(".searchRows .storyText")].every(e=>e.textContent.includes("Desserts"))'),'Cuisine shortcut returned unrelated places')
+await click('Clear filters ×')
+await tap('.agendaLink')
+await expectText('My plans')
+await js(`const selectVenue=document.querySelector('.itinerary select');selectVenue.selectedIndex=1;selectVenue.dispatchEvent(new Event('change',{bubbles:true}))`)
+await click('Save draft')
+await expectText('No date yet')
+await click('Set date')
+await click('Add to upcoming')
+await expectText('Upcoming')
+assert(await js("JSON.parse(localStorage.getItem('vibelens:visits:v1')).length===1 && !!document.querySelector('.planRow small')?.textContent.match(/^\\d{4}-/)"),'Draft should become one upcoming plan')
+await tap('.planRow button:last-child')
+assert(await js("!localStorage.getItem('vibelens:visits:v1')"),'Removing a plan must erase the last entry')
+await tap('.close');await delay(280)
+console.log('Cuisine search, local drafts, scheduling and removal passed')
 await tap('.storySave');assert(await js('document.querySelector(".storySave").getAttribute("aria-pressed")==="true"'))
 assert.equal(await js('particles.save'),9)
 await tap('.storySave')
