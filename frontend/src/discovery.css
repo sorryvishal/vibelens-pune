@@ -1,7 +1,7 @@
 /* Home collections share the same width and hit areas as the quick filters. */
 .routes,.planPair,.planTabs,.itinerary form,.planRow,.costPanel .mDetail{display:grid;gap:var(--space-3);min-width:0}
 .routes{grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 26px}
-.loadingPlaces .routes span{height:48px;border-radius:var(--radius-field);background:#ffffff10}
+.budgetMissing{color:var(--paper);margin:0 0 14px;font-size:var(--label)}
 /* Resizing the distance trigger can reflow its whole row during dismissal.
    Keep the fading menu pinned to the same viewport coordinates. */
 .sunset .quick .dropdown .pop{position:fixed}
@@ -92,7 +92,6 @@
 .sheet .venueIntro .detailMedia img{height:clamp(132px,24svh,215px);object-fit:cover}
 .sheet:has(.placeTitle)>.close,.sheet:has(.itinerary)>.close{position:sticky;top:4px;z-index:2}
 @media(max-width:760px){
- .loadingPlaces .routes span{height:44px}
  .routes{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0 18px}
  .sunset .routes button{min-height:44px;font-size:13px;padding:9px;gap:7px}
  .routes button svg{width:17px}

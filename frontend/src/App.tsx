@@ -206,7 +206,6 @@ function imageFor(v:Venue){
 }
 function LoadingPlaces({home=false}:{home?:boolean}){
  return <div role="status" className="loadingPlaces">
-  {home&&<div aria-hidden="true" className="routes"><span/><span/><span/><span/></div>}
   <div className={home?'pickTitle':'mHeading'}><LoadingText>Loading places…</LoadingText></div>
   <div aria-hidden="true" className={home?'tiles':'loadingGrid'}>
    <i/><i/><i/>
@@ -563,27 +562,28 @@ export default function App(){
     {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<LoadingPlaces home/>:term||plan.category||plan.area||plan.budget||radius||openNow?<>
      <div className="pickTitle"><h2 aria-live="polite" aria-atomic="true"><NumberPop value={featured.length}/> {featured.length===1?'place':'places'}{limit!==null&&pending?' to check':''}</h2><button onClick={goHome}>Clear filters ×</button></div>
      {budgetSummary}
+     {limit!==null&&pending>0&&within===0&&<p role="status" className="budgetMissing">No confirmed matches yet. These places still need a price or return fare.</p>}
      {!featured.length&&!coarse&&(!radius||distances)&&<p role="status">{uncertain.length?'No places confirmed within this radius.':'No matching places. Try a wider search.'}</p>}
      {!featured.length&&!uncertain.length&&<button className="changeFilters" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}>Edit plan</button>}
-     <div className="searchRows">{ordered.filter(r=>r.status!=='over').map(({v,total},i)=>discoveryCard(v,total,i>=3))}</div>
+     <div className="searchRows">{(limit===null?ordered:ordered.filter(r=>r.status==='fits').concat(ordered.filter(r=>r.status==='unknown'))).map(({v,total},i)=>discoveryCard(v,total,i>=3))}</div>
      {uncertain.length>0&&<section><h3>Distance uncertain</h3>
       <p className="hint">These places lack a verified pin or may fall outside your radius.</p>
       <div className="searchRows">{uncertain.map(({v,total})=>discoveryCard(v,total,true))}</div>
      </section>}
      {friendsCard}
     </>:<>
+     <div className="pickTitle"><h2>Places in Pune</h2>
+      <button className="refreshPicks" aria-label="Show another mix" onClick={()=>changePicks(n=>n+1)}><Icon name="refresh"/><span>New mix</span></button><button onClick={()=>explore()}>See all <Icon name="arrow"/></button></div>
+     <div className="tiles" aria-live="polite">{highlights.map(v=>discoveryCard(v))}</div>
+     <div className="planPair">{friendsCard}
+      <button className="agendaLink" aria-haspopup="dialog" onClick={e=>openAgenda({anchor:e.currentTarget})}><Icon name="calendar"/><span>My plans<small>{book.plans.length?book.plans.length+' on this device':'Drafts & upcoming'}</small></span></button>
+     </div>
      <div className="routes" role="group" aria-label="Browse by outing">
       {shortcuts.map(c=><button key={c.label} onClick={()=>{
        search(c.query??'');if(mobile&&c.budget)setMore(true);update({...empty,area:c.area??'',budget:c.budget??''})
        requestAnimationFrame(()=>document.getElementById('picks')?.focus({preventScroll:true}))
        document.querySelector('.find')?.scrollIntoView({block:'nearest'})
       }}><Icon name={c.icon}/><span>{c.label}</span></button>)}
-     </div>
-     <div className="pickTitle"><h2>Places in Pune</h2>
-      <button className="refreshPicks" aria-label="Show another mix" onClick={()=>changePicks(n=>n+1)}><Icon name="refresh"/><span>New mix</span></button><button onClick={()=>explore()}>See all <Icon name="arrow"/></button></div>
-     <div className="tiles" aria-live="polite">{highlights.map(v=>discoveryCard(v))}</div>
-     <div className="planPair">{friendsCard}
-      <button className="agendaLink" aria-haspopup="dialog" onClick={e=>openAgenda({anchor:e.currentTarget})}><Icon name="calendar"/><span>My plans<small>{book.plans.length?book.plans.length+' on this device':'Drafts & upcoming'}</small></span></button>
      </div>
      <div className="placeGroups">{browseGroups.map(({key,label,places})=>
       <section key={key} aria-label={label}>
@@ -669,7 +669,8 @@ export default function App(){
    <button className="primary" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}><Icon name="tune"/> Edit plan</button>
   </div>
   <label className="exploreSearch"><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
-  <div className="extras"><button aria-haspopup="dialog" onClick={e=>openAgenda({anchor:e.currentTarget})}>My plans</button><button aria-haspopup="dialog" onClick={e=>invite({anchor:e.currentTarget})}>Plan with friends</button>
+  <div className="extras"><button aria-haspopup="dialog" onClick={e=>invite({anchor:e.currentTarget})}>Plan with friends</button>
+   <button aria-haspopup="dialog" onClick={e=>openAgenda({anchor:e.currentTarget})}>My plans</button>
    {only&&syncButton}
    <Copy label="Copy plan link" text={location.origin+link} disclosure="Includes selected filters, budget and compared places. Excludes fares."/>
    <button onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
