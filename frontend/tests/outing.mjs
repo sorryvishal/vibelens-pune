@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {amount,initialPlan,planURL,hours,scheduledNow,bucket,summary} from '../src/outing.ts'
+import {visibleReports,amount,initialPlan,planURL,hours,scheduledNow,bucket,summary} from '../src/outing.ts'
 const plan={area:'FC Road',category:'cafe',budget:'300'}
 assert.deepEqual(initialPlan(planURL(plan,[6,4]).slice(1)),{plan,ids:[6,4]})
 assert.deepEqual(initialPlan('?compare=-1,1,1,x,5,7&budget=NaN').ids,[1,5])
@@ -18,6 +18,14 @@ assert.equal(bucket(stamp('17:00')),'Weekday evening')
 const report={seating:'Empty',reported_at:new Date(stamp('17:10')).toISOString()}
 assert.equal(summary([report],stamp('16:30')),'No report yet')
 assert.match(summary([report],stamp('17:50')),/40 min ago/)
+assert.match(summary([report],stamp('17:50')),/Conversation unknown/)
+const newer={...report,reported_at:new Date(stamp('17:48')).toISOString()}
+assert.match(summary([{...report,conversation:'Easy'},newer],stamp('17:50')),/Reported 2–40 min ago · Empty · Easy/)
+assert.match(summary([{...report,conversation:'Easy'},{...newer,conversation:'Difficult'}],stamp('17:50')),/Conversation unknown/)
+assert.match(summary([{...report,conversation:'Easy'},newer],stamp('19:10')),/Conversation unknown/)
+assert.deepEqual(visibleReports([report],stamp('17:10')+30*86400000),[])
+assert.deepEqual(visibleReports([report],stamp('17:10')+30*86400000-1),[report])
+assert.deepEqual(visibleReports([report,{...report,reported_at:'invalid'}],stamp('17:09')),[])
 assert.match(summary([report,{...report,seating:'Packed'}],stamp('17:50')),/unknown/)
 assert.match(summary([report],stamp('20:00')),/Past reports/)
 console.log('Plan links, validation, opening boundaries, split shifts, overnight and conflicting reports passed')

@@ -41,7 +41,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       parent?.addEventListener('abort',cancel,{once:true})
       const timer=setTimeout(()=>controller.abort(new DOMException('Timed out','TimeoutError')),9000)
       try{
-        const response=await fetch('/api/'+path,{cache:'no-store',...init,signal:controller.signal})
+        const response=await fetch('/api/'+path,{cache:'no-store',...init,credentials:'omit',signal:controller.signal})
         if(!response.ok)throw new ApiError(response.status)
         return await response.json()
       }finally{
@@ -59,10 +59,10 @@ export class ApiError extends Error{
   constructor(status:number){super('Request failed: '+status);this.status=status}
 }
 
-export const photos: Record<string,{src:string,author:string,file:string,license:string,year?:number}> = {
- 'Roopali Restaurant':{src:'/roopali.jpg',author:'Spandanbhatt94',file:'Roopali_Restaurant,_FC_Road.JPG',license:'3.0',year:2012},
- 'Cafe Goodluck':{src:'/goodluck.jpg',author:'Djknusper',file:'Coffee_Good_Luck_in_Pune_(2025).jpg',license:'4.0'},
- 'Vaishali':{src:'/vaishali.jpg',author:'Spandanbhatt94',file:'Vaishali_Restaurant,_FC_Road.JPG',license:'3.0'}
+export const photos: Record<string,{src:string,author:string,file:string,license:string,year:number,alt:string}> = {
+ 'Roopali Restaurant':{src:'/roopali.jpg',author:'Spandanbhatt94',file:'Roopali_Restaurant,_FC_Road.JPG',license:'3.0',year:2012,alt:'The Roopali entrance on FC Road with a red awning and white umbrellas in 2012.'},
+ 'Cafe Goodluck':{src:'/goodluck.jpg',author:'Djknusper',file:'Coffee_Good_Luck_in_Pune_(2025).jpg',license:'4.0',year:2025,alt:'The red Cafe Goodluck storefront across Good Luck Chowk in 2025.'},
+ 'Vaishali':{src:'/vaishali.jpg',author:'Spandanbhatt94',file:'Vaishali_Restaurant,_FC_Road.JPG',license:'3.0',year:2012,alt:'Vaishali’s tree-lined entrance and red tiled roof on FC Road in 2012.'}
 }
 export function date(value: string, time = false) {
   return new Date(value).toLocaleString('en-IN', {

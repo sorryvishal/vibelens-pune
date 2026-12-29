@@ -102,8 +102,15 @@ try {
   assert.deepEqual((await request('venues/1')).observations, [])
   const check='venues/1/checkins'
   await request(check,422,{seating:'Empty',consent:false})
+  await request(check,422,{seating:'Empty',consent:true,nickname:'Unnecessary'})
+  assert.deepEqual(await request(check),[])
+  sql("INSERT INTO public_checkins(venue_id,seating,reported_at) VALUES (1,'Empty',now()-interval '30 days'),(1,'Empty',now()+interval '1 day')")
+  assert.deepEqual(await request(check),[])
   await request(check,200,{seating:'Packed',conversation:'Lively',consent:true})
-  assert.equal((await request(check))[0].seating,'Packed')
+  const visible=await request(check)
+  assert.equal(visible.length,1)
+  assert.equal(visible[0].seating,'Packed')
+  assert.deepEqual(Object.keys(visible[0]).sort(),['conversation','outdoor_quieter','reported_at','seating','spend'])
   const {code}=await request('rooms',200,{title:'Friends'})
   const group='rooms/'+code
   const member={key:'a'.repeat(32),nickname:'One',budget:350,area:'',category:'cafe',vibe:''}
@@ -126,6 +133,7 @@ try {
   await request('venues/999',404)
   await request('venues/invalid',400)
   const post = 'venues/1/observations'
+  for(const body of [{},{note:'   '},{actual_spend_inr:null,note:null}])await request(post,422,body)
   const visit = {crowd_level:5}
   await request('venues/999/observations',404,visit)
   for (const invalid of [

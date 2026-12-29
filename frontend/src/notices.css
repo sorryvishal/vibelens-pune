@@ -1,0 +1,30 @@
+/* Use the existing sheet, theme tokens and focus treatment on all screens. */
+.srOnly,.skipLink:not(:focus){
+ position:absolute;inline-size:1px;block-size:1px;min-height:0;padding:0;
+ overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+.skipLink:focus{
+ position:fixed;inset:12px auto auto 12px;background:var(--paper);color:var(--night);z-index:20
+}
+.noticeLinks{
+ display:flex;flex-wrap:wrap;justify-content:center;gap:0 var(--space-2);
+ margin:var(--space-5) auto 0;padding-block:var(--space-2);
+ border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)
+}
+.noticeLinks .noticeLink,.sheet .noticeLink{
+ min-height:var(--control);color:var(--muted);background:transparent;
+ text-decoration:underline;text-underline-offset:.21em;font-size:var(--label);
+ padding:var(--space-2);border-radius:var(--space-2);line-height:1.35
+}
+.copyAction{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);min-width:0;max-width:100%}
+.copyAction small{max-width:40ch;line-height:1.45}
+.copyAction textarea{max-width:100%;width:100%;font-size:var(--body)}
+.sheet .noticeBody :is(p,h3){line-height:1.55;letter-spacing:normal}
+.sheet .noticeBody p{margin:var(--space-3) 0;font-size:var(--body)}
+.sheet .noticeBody h3{font-size:1.125rem;margin:var(--space-5) 0 var(--space-1)}
+.sheet .noticeBody a{color:var(--green);text-decoration:underline;text-underline-offset:.2em}
+.sheet .noticeBody .draft{color:var(--muted);font-weight:600;font-size:var(--label)}
+.sheet .noticeBody code{overflow-wrap:anywhere}
+@media(hover:hover) and (pointer:fine){
+ .noticeLinks .noticeLink:hover,.sheet .noticeLink:hover{color:var(--green);background:var(--surface-soft)}
+}

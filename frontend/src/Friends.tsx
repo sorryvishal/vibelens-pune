@@ -1,6 +1,7 @@
 import {LoadingText} from './motion/Feedback'
 import {FeedbackForm} from './motion/validation'
-import {useState,useEffect,type ReactNode} from 'react'
+import {NoticeLink} from './Notices'
+import {useState,useEffect,useRef,type ReactNode} from 'react'
 import {api,ApiError,money,date,type Venue} from './api'
 import {Copy} from './Community'
 import {estimate,rupees} from './budget'
@@ -28,7 +29,8 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  const [room,set]=useState<Room>(),[error,warn]=useState(''),[busy,wait]=useState(false)
  const [budget,cost]=useState(''),[mine,remember]=useState<Member>(),[revision,refresh]=useState(0)
  const [readError,readWarning]=useState('')
- const [key]=useState(()=>code?identity(code):'')
+ // Guests who only read a room need no participant key.
+ const participant=useRef('')
  useEffect(()=>{
   if(!code)return
   const controller=new AbortController()
@@ -44,7 +46,10 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
     }catch(e){
      if(signal.aborted)return
      readWarning(message(e))
-     if(e instanceof ApiError&&e.status===404){set(undefined);return}
+     if(e instanceof ApiError&&e.status===404){
+      try{sessionStorage.removeItem('vl:member:'+code)}catch{/* Storage can be disabled. */}
+      set(undefined);return
+     }
     }
    }
    // A slow read can outlast the interval. Never let an older poll win.
@@ -63,7 +68,8 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
   finally{wait(false)}
  }
  async function update(m:Member){
-  if(await send('rooms/'+code+'/members',{...m,key})){remember(m);refresh(n=>n+1)}
+  if(!participant.current)participant.current=identity(code)
+  if(await send('rooms/'+code+'/members',{...m,key:participant.current})){remember(m);refresh(n=>n+1)}
  }
  const people=room?.members||[]
  const limit=Math.min(...people.map(m=>m.budget))
@@ -82,7 +88,7 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
   if(result?.code)enter(result.code)
  }}>
  <label>Outing name<input name="title" pattern=".*\S.*" title="Enter an outing name" required maxLength={60} placeholder="Saturday catch-up"/></label>
- <small>Anyone with the invite link can see the room and join. Use nicknames only. Rooms expire in 48 hours.</small>
+ <small>Anyone with the invite link can read the title and join. Leave personal details out of the name. Rooms expire after 48 hours.</small>
  <button className="primary" disabled={busy}>Create invite</button></FeedbackForm>:!room?
  readError?<button onClick={()=>{readWarning('');refresh(x=>x+1)}}>Retry</button>:<p role="status"><LoadingText>Opening room…</LoadingText></p>:<>
  {sync}
@@ -92,7 +98,8 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  {room.viewCode&&<Copy label="Copy view-only link" text={location.origin+'/plan/'+room.viewCode}/>}
  </div>
  <p>{room.access==='view'?'View only. You cannot join or vote.':'Invitees can join and edit their own choices in this tab. View-only links allow reading only.'}</p>
- <p>Anyone with the link can see names, budgets, preferences and votes. Use a nickname.</p>
+ <p>Anyone with the link can see nicknames, budgets, preferences and votes. {room.access!=='view'&&'Use a nickname. Joining uses an edit key in this tab.'}</p>
+ <NoticeLink topic="privacy"/>
  {room.access!=='view'&&<FeedbackForm className="compact" onSubmit={e=>{
   e.preventDefault()
   const f=new FormData(e.currentTarget)
@@ -112,14 +119,14 @@ export function Friends({venues,code,enter,fares,renderFare,sync}:{sync:ReactNod
  {people.length>0&&<><h3>Group limit · {money(limit)} each</h3>
  {people.map((m,i)=><p key={i}>{m.nickname} · {money(m.budget)} {[m.area,m.category,m.vibe].filter(Boolean).join(' · ')}</p>)}
  <small>{vibes.length>1?'Mixed atmosphere preferences. ':vibes.length?'Preferred atmosphere: '+vibes[0]+'. ':''}These options use area, category and venue price. Atmosphere and other people’s fares are unknown. Places without prices are excluded.</small>
- {mine&&<p>Your total includes your return fare. Fares stay in this browser. Apply any edits before voting.</p>}
+ {mine&&<p>Your total includes your return fare. Fares are not shared with the room. Apply any edits before voting.</p>}
  {shortlist.map(v=>{
   const cost=estimate(v.avg_spend_inr,rupees(fares[v.id]??''),mine?.budget??null)
   const selected=mine?.vote===v.id
   const over=cost.status==='over'
   return <section key={v.id}>
    <div className="line vote"><b>{v.name} · {money(v.avg_spend_inr)}</b>
-    <button disabled={!mine||busy||(over&&!selected)} aria-label={(selected?'Remove vote for ':'Vote for ')+v.name} aria-pressed={selected}
+    <button disabled={!mine||busy||(over&&!selected)} aria-label={(selected?'Remove vote for ':'Vote for ')+v.name+' · '+votes(v)+(votes(v)===1?' vote':' votes')} aria-pressed={selected}
      onClick={()=>mine&&update({...mine,vote:selected?null:v.id})}>↑ {votes(v)} {votes(v)===1?'vote':'votes'}</button>
    </div>
    {mine&&<>

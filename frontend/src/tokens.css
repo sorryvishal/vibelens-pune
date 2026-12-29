@@ -6,12 +6,12 @@
  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
  --caption:.8125rem; --label:.875rem; --body:1rem; --control:44px;
  --edge:clamp(14px,4.5vw,72px); --page:min(1180px,100vw - 2 * var(--edge));
- --surface:#fffefa; --surface-soft:#edf5f1; --muted:#415e59; --alert:#932d19;
+ --field-edge:#637d76; --surface:#fffefa; --surface-soft:#edf5f1; --muted:#415e59; --alert:#932d19;
  --focus:#005549; --halo:#fffefa; --lift-panel:0 12px 36px #0d46341c;
  font-family:var(--font-ui);
 }
 :root[data-theme=dark],.sunset,.exploreHeader{
- --surface:var(--slate); --surface-soft:#20414b; --muted:#c8dbdf; --alert:#ffc3ad;
+ --field-edge:#8caeb4; --surface:var(--slate); --surface-soft:#20414b; --muted:#c8dbdf; --alert:#ffc3ad;
  --focus:var(--foam); --halo:var(--night); --lift-panel:0 16px 40px #021a2280;
 }
 body:has(.exploreHeader){padding:0}
@@ -22,6 +22,7 @@ body:has(.exploreHeader){padding:0}
 }
 .exploreHeader .wrap{padding-inline:0}
 .mobileHome .mTop,.mobileHome .mSearch,.mobileHome .mHeading{padding-inline:0}
+:root[data-theme=light] .mobileHome .brand{--sun:#803b0a}
 .sunset :is(.tiles,.placeRows,.searchRows),.grid{gap:clamp(10px,1.4vw,18px)}
 :is(.storyText,.mOpen,.duo>section,.sheet,.account,.compact,.sheet label){min-width:0}
 :is(.sheet,.body,.storyText) :is(p,small,label),.mobileHome .hint{line-height:1.45}
@@ -33,6 +34,14 @@ body:has(.exploreHeader){padding:0}
 :is(.sheet,.body) :is(h2,h3,h4),.pickTitle h2,.bundleTitle h3{line-height:1.2;text-wrap:balance}
 :is(.sheet,.account) h2{padding-inline-end:var(--control);margin:0 0 var(--space-4);font-size:clamp(1.375rem,4.8vw,1.875rem)}
 .sheet .close{margin-inline-start:var(--space-2)}
+:root .primary svg{color:inherit}
+:root[data-theme=dark] :is(.mPicks,.compareBar,.bikeRoute) .primary{background:var(--sun);color:var(--night)}
+:root[data-theme=dark] :is(.options,.pop,.mTabs) button[aria-pressed=true]{
+ background:var(--foam);color:var(--night)
+}
+:root .pop button[aria-pressed=true]::after{color:currentColor}
+:root[data-theme=dark] .cover .heart[aria-pressed=true] svg{color:currentColor;fill:currentColor}
+html:has(.mNav,.sunNav,.compareBar){scroll-padding-block-end:calc(108px + env(safe-area-inset-bottom))}
 .sheet blockquote{margin:var(--space-2) 0;hanging-punctuation:first allow-end last;overflow-wrap:anywhere}
 .sheet blockquote::before{content:open-quote}
 .sheet blockquote::after{content:close-quote}
@@ -44,18 +53,51 @@ mark{background:var(--foam);color:var(--night)}
 .sunset h1 em{padding-inline:.06em;margin-inline:-.06em}
 :is(.sunset .find,.exploreSearch,.mSearch label){border-radius:var(--pill);min-height:48px}
 :is(.find,.exploreSearch,.mSearch) input[type=search]{font-family:var(--font-ui);line-height:1.25;font-size:var(--body);font-weight:500;min-width:0}
-:is(.find,.mSearch,.exploreSearch) input::placeholder{opacity:1;color:var(--muted)}
+:is(.find,.mSearch,.exploreSearch,.sheet,.fare) :is(input,textarea)::placeholder{opacity:1;color:var(--muted)}
+:is(.sheet,.fare,.body) :is(input:not([type=checkbox]),select,textarea){border-color:var(--field-edge)}
 :is(.pop button,.options button,.sheet button,.extras button,.mTabs button,.syncAction){min-height:var(--control);line-height:1.25;text-wrap:pretty}
 :is(.sheet,.body,.extras,.mSettings) button{max-width:100%;overflow-wrap:anywhere}
 :is(.quick,.sunNav,.mNav,.dock,.pickTitle,.bundleTitle) button{white-space:nowrap}
 .dropdown .pop{border-radius:var(--radius-card);box-shadow:var(--lift-panel)}
 .dropdown .pop button{font-size:var(--label);border-radius:var(--radius-field)}
+.dropdown:has(>button[aria-expanded=true]){z-index:9}
+/* Native dialogs stay in the top layer. Direct links and nested dialogs keep
+   their browser centering when there is no trigger on the page. */
+dialog[open][data-placement]{position:fixed;inset:auto;margin:0;max-width:calc(100% - var(--space-6))}
+dialog[open][data-placement=center]{margin-block:auto}
+dialog:is([data-placement=top],[data-placement=bottom])::backdrop{
+ background:#03111776;backdrop-filter:blur(3px)
+}
 dialog[open]{max-height:calc(100svh - var(--space-6));border-radius:var(--radius-sheet);box-shadow:0 28px 88px #021c26a3}
-dialog .sheet{padding:clamp(16px,4vw,24px);padding-bottom:calc(var(--space-5) + env(safe-area-inset-bottom))}
+dialog .sheet{
+ --inset:clamp(16px,4vw,24px);
+ padding:0 var(--inset) calc(var(--space-5) + env(safe-area-inset-bottom))
+}
+/* Keep the close control over its own title strip, clear of scrolling fields. */
+dialog .sheet .close{
+ display:flex;position:relative;top:var(--inset);float:none;margin:0 0 calc(-1 * var(--control)) auto
+}
+:root[data-theme=dark] .sheet .originToggle{background:var(--surface-soft);color:var(--foam)}
+:root[data-theme=dark] .sheet .originToggle[aria-pressed=true]{background:var(--foam);color:var(--night)}
+.sheet :is(#title,#accountTitle,#noticeTitle){
+ margin:0 0 var(--space-3);
+ padding:var(--inset) calc(var(--control) + var(--space-2)) var(--inset) 0;
+ min-height:calc(var(--control) + 2 * var(--inset));align-content:center;
+ background:var(--surface);overflow-wrap:anywhere
+}
+@media(min-height:500px){
+ dialog[open]{scroll-padding-block-start:calc(48px + 4.75rem)}
+ dialog .sheet .close{position:sticky}
+ .sheet :is(#title,#accountTitle,#noticeTitle){position:sticky;top:0;z-index:1}
+ .sheet :is(#title,#accountTitle,#noticeTitle)::before{
+  content:"";position:absolute;z-index:-1;inset:0 calc(-1 * var(--inset));background:var(--surface);
+  box-shadow:0 1px 0 color-mix(in srgb,currentColor 12%,transparent)
+ }
+}
 .sheet :is(.compact,.account,.directions,.report) :is(input:not([type=checkbox]),select,textarea){
  display:block;width:100%;min-width:0;max-width:100%;font:500 var(--body)/1.35 var(--font-ui);
  min-height:46px;padding:10px var(--space-3);margin:var(--space-1) 0 0;
- color:inherit;background:var(--surface-soft);border:1px solid color-mix(in srgb,currentColor 38%,transparent);border-radius:var(--radius-field)
+ color:inherit;background:var(--surface-soft);border:1px solid var(--field-edge);border-radius:var(--radius-field)
 }
 .sheet .compact label,.account label,.directions label{font-size:var(--label);font-weight:600}
 .sheet details,.sheet .roomInfo,.account fieldset{margin-block:var(--space-3)}

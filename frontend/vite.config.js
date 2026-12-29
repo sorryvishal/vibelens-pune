@@ -3,6 +3,8 @@ import {accountProxy} from '../deploy/account.mjs'
 import react from '@vitejs/plugin-react'
 import {existsSync, readFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
+import {createHash} from 'node:crypto'
+import reviewedAssets from './public-assets.json' with {type:'json'}
 
 const target=process.env.VL_TEST_API || 'http://127.0.0.1:8787'
 if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(target)) throw Error('Expected loopback API')
@@ -66,18 +68,39 @@ const local = {
 }
 export default defineConfig(({mode,command})=>{
  const dir=new URL('./private-photos/',import.meta.url)
- const files=mode!=='pilot'&&!process.env.VL_TEST_BUILD&&!process.env.VL_TEST_API&&existsSync(dir)
+ // A normal production build must be safe to distribute. Only a deliberately
+ // selected loopback preview build may enumerate the private source directory.
+ const privatePreview=mode==='private-preview'&&!process.env.VL_TEST_BUILD&&!process.env.VL_TEST_API
+ const files=command==='build'&&privatePreview&&existsSync(dir)
   ?readdirSync(dir).filter(name=>/^(?:[3-9]|1[0-4])\.(jpg|png|webp)$/.test(name)):[]
  const localPhotos=Object.fromEntries(files.map(name=>[name.split('.')[0],'/private-photos/'+name]))
  return {
-  build:process.env.VL_TEST_BUILD?{outDir:'dist-test'}:{},
+  build:{
+   copyPublicDir:false,
+   outDir:process.env.VL_TEST_BUILD?'dist-test':privatePreview?'dist-private':'dist'
+  },
   define:{'import.meta.env.LOCAL_PHOTOS':JSON.stringify(localPhotos)},
   plugins:[react(),{name:'local-api',configureServer:install,configurePreviewServer:install},
-   {name:'private-venue-preview',generateBundle(){
+   // Copy only reviewed public media, including card crops and social artwork.
+   {name:'reviewed-public-assets',apply:'build',generateBundle(){
+    for(const [fileName,digest] of Object.entries(reviewedAssets)){
+     if(!/^[a-z-]+\.(jpg|svg|png)$/.test(fileName))throw Error('Unexpected asset path in public-assets.json')
+     const source=readFileSync(new URL('./public/'+fileName,import.meta.url))
+     if(createHash('sha256').update(source).digest('hex')!==digest)
+      throw Error('Public artwork changed. Review credits and rights before updating public-assets.json for '+fileName)
+     this.emitFile({type:'asset',fileName,source})
+    }
+   }},
+   {name:'private-venue-preview',configResolved(config){
+    if(privatePreview&&config.build.outDir!=='dist-private')throw Error('Private preview requires its own output directory.')
+   },generateBundle(){
     if(command==='build')for(const name of files){
      this.emitFile({type:'asset',fileName:'private-photos/'+name,source:readFileSync(new URL(name,dir))})
     }
    }}],
-  server:local,preview:local,
+  server:{...local,fs:{deny:[
+   '.env','.env.*','*.{crt,pem,key,p12,pfx,cer,der}','.npmrc','.yarnrc.yml',
+   '**/.git/**','**/private-photos/**','**/dist-private/**'
+  ]}},preview:local,
  }
 })

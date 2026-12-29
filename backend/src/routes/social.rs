@@ -14,7 +14,7 @@ pub(super) async fn reports(State(pool): State<PgPool>, Path(id): Path<i64>) -> 
     let rows = sqlx::query_scalar("SELECT jsonb_build_object('reported_at',reported_at,'seating',seating,
         'conversation',conversation,'outdoor_quieter',outdoor_quieter,'spend',spend)
         FROM public_checkins c
-        WHERE venue_id=$1 AND reported_at>now()-interval '30 days' ORDER BY reported_at DESC LIMIT 100")
+        WHERE venue_id=$1 AND reported_at<=now() AND reported_at>now()-interval '30 days' ORDER BY reported_at DESC LIMIT 100")
         .bind(id).fetch_all(&pool).await.map_err(database_error)?;
     Ok(Json(rows))
 }
@@ -90,7 +90,7 @@ pub(super) async fn join(State(pool): State<PgPool>, Path(code):Path<String>, ax
         .bind(&code).bind(&m.key).fetch_one(&mut *tx).await.map_err(database_error)?;
     if others>=20{return Err(error(StatusCode::CONFLICT,"Room full"))}
     // The room lock serializes preference changes. Check the incoming preferences
-    // and all other members together. Individual travel fares stay on-device.
+    // and all other members together. Individual travel fares are not part of the room.
     if let Some(vote) = m.vote {
         let eligible: bool = sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM venues v

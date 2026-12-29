@@ -1,7 +1,15 @@
 **
 !frontend/
 !frontend/src/**
-!frontend/public/**
+!frontend/public-assets.json
+!frontend/public/pin.svg
+!frontend/public/social-preview.png
+!frontend/public/goodluck.jpg
+!frontend/public/goodluck-card.jpg
+!frontend/public/vaishali.jpg
+!frontend/public/vaishali-card.jpg
+!frontend/public/roopali.jpg
+!frontend/public/roopali-card.jpg
 !frontend/index.html
 !frontend/package*.json
 !frontend/vite.config.js

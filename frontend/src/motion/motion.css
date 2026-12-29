@@ -35,7 +35,7 @@ form [aria-invalid=true]{outline:2px solid var(--alert);box-shadow:inset 0 0 0 2
  .checkMotion svg{display:none}
 }
 .dropdown .pop{filter:none;transform:none}
-.dropdown .pop[inert],.dropdown .pop.above[inert]{transform:scale(.92);filter:blur(4px)}
+.dropdown .pop[inert]{transform:scale(.92);filter:blur(4px)}
 :is(.pickTitle,.bundleTitle) button:has(svg:last-child),.body button.view{gap:4px}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  :is(.pickTitle,.bundleTitle,.body) .arrowTip{transform-origin:20px 12px;transition:transform .22s}
@@ -56,6 +56,8 @@ form [aria-invalid=true]{outline:2px solid var(--alert);box-shadow:inset 0 0 0 2
  :is(.pickTitle,.bundleTitle) button:not(.refreshPicks) svg,.body button.view svg{transition:transform .22s;transform-origin:left center}
 }
 @media(prefers-reduced-motion:no-preference){
+ dialog[open][data-placement]:not(.leaving){animation:cardOpen .24s var(--curve) both}
+ dialog[open][data-placement].leaving{animation:cardClose .15s ease-in both}
  .dropdown .pop{
   transition:transform .28s cubic-bezier(.18,.84,.31,1.15),filter .24s,opacity .24s,visibility 0s
  }
@@ -81,6 +83,8 @@ form [aria-invalid=true]{outline:2px solid var(--alert);box-shadow:inset 0 0 0 2
  .tiles .story:nth-child(2),.grid article:nth-child(3n+2),.mList article:nth-child(3n+2){animation-delay:35ms}
  .tiles .story:nth-child(3),.grid article:nth-child(3n),.mList article:nth-child(3n){animation-delay:70ms}
 }
+@keyframes cardOpen{from{opacity:0;transform:scale(.955)}}
+@keyframes cardClose{to{opacity:0;transform:scale(.97)}}
 @keyframes menuChoice{from{opacity:0;transform:translateY(4px)}}
 @keyframes lineReveal{from{opacity:0;filter:blur(6px);transform:translateY(12px)}}
 @keyframes loaded{from{opacity:0;filter:blur(8px);transform:scale(.99)}}
@@ -91,5 +95,5 @@ form [aria-invalid=true]{outline:2px solid var(--alert);box-shadow:inset 0 0 0 2
 @keyframes checkPop{50%{transform:scale(1.06)}}
 @keyframes shine{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){
- .dropdown .pop[inert],.dropdown .pop.above[inert]{transform:none;filter:none}
+ .dropdown .pop[inert]{transform:none;filter:none}
 }

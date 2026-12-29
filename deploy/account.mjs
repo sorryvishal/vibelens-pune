@@ -1,3 +1,16 @@
+import {isIP} from 'node:net'
+
+// Accept a new session only on login. Rebuild its browser attributes instead of
+// forwarding arbitrary Set-Cookie attributes or cookies from another action.
+function sessionCookie(action,headers){
+ if(!['login','logout','change','delete'].includes(action))return
+ const cookies=headers.getSetCookie()
+ const pair=cookies.length===1?cookies[0].split(';')[0]:''
+ const login=action==='login'
+ if(login?!/^__Host-vl=[a-f0-9]{64}$/.test(pair):pair!=='__Host-vl=')throw Error('Unexpected session response')
+ return pair+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+(login?604800:0)
+}
+
 // Browser cookies terminate here. Only an allowlisted opaque value reaches Rust.
 export async function accountProxy(req,res,origin,upstream,token,trustProxy=false){
  const h=req.headers
@@ -12,7 +25,8 @@ export async function accountProxy(req,res,origin,upstream,token,trustProxy=fals
  const cookies=(h.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('__Host-vl='))
  const session=cookies[0]?.slice('__Host-vl='.length)
  if(cookies.length>1||(session&&!/^[a-f0-9]{64}$/.test(session)))return reject(400,'Invalid session')
- const client=(trustProxy&&h['x-forwarded-for']?.split(',').at(-1)?.trim())||req.socket.remoteAddress
+ const address=trustProxy&&h['x-forwarded-for']?.split(',').at(-1)?.trim()
+ const client=address&&isIP(address)?address:req.socket.remoteAddress
  try{
   const chunks=[]
   let size=0
@@ -25,8 +39,8 @@ export async function accountProxy(req,res,origin,upstream,token,trustProxy=fals
    headers:{authorization:'Bearer '+token,'content-type':'application/json','x-vl-client':client,
     ...(session?{'x-vl-session':session}:{})},body:Buffer.concat(chunks)})
   const data=await response.json()
-  const cookie=response.headers.get('set-cookie')
-  if(response.ok&&cookie?.startsWith('__Host-vl='))res.setHeader('Set-Cookie',cookie)
+  const cookie=response.ok&&sessionCookie(req.url.slice('/api/account/'.length),response.headers)
+  if(cookie)res.setHeader('Set-Cookie',cookie)
   res.statusCode=response.status
   res.end(JSON.stringify(data))
  }catch{reject(503,'Account service unavailable. Continue as a guest.')}

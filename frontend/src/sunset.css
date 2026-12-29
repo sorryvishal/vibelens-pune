@@ -102,8 +102,6 @@ body:has(.sunset){margin:0;padding:0;background:var(--night)}
  .sunTop .area svg{display:none}
 }
 
-.dropdown .pop.above{top:auto;bottom:calc(100% + 10px);transform-origin:bottom center}
-.dropdown .pop.above[inert]{transform:translateY(8px) scale(.96)}
 .dropdown .pop{overscroll-behavior:contain}
 
 /* Keep the sheet scrollable without the desktop scrollbar or background scroll. */

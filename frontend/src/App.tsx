@@ -1,5 +1,6 @@
 import {Account} from './Account'
-import {emailLink,readLink,rememberView,resumeView} from './auth'
+import {Notice,NoticeProvider,NoticeLinks,type Topic} from './Notices'
+import {forgetReturn,emailLink,readLink,releaseStartupData,rememberView,resumeView} from './auth'
 import {refreshListing} from './venues'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 
@@ -20,11 +21,13 @@ import './mobile.css'
 import './sunset.css'
 import './tokens.css'
 import './motion/motion.css'
+import './notices.css'
 import {FeedbackForm} from './motion/validation'
 import {LoadingText,NumberPop,Swap,Success,Reveal} from './motion/Feedback'
 import {motionOff,tilt,resetTilt,dissolve,saveFeedback} from './motion/effects'
 import {updateMetadata,type View} from './metadata'
 import {hours,scheduledNow} from './outing'
+import {anchorPopup} from './popup'
 
 const pilot=import.meta.env.MODE==='pilot'
 const paths = {
@@ -48,24 +51,33 @@ const paths = {
 function Icon({name}:{name:keyof typeof paths}){
  return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{name==='arrow'?<><path d="M3 12h17"/><path className="arrowTip" d="M13 5l7 7-7 7"/></>:<path d={paths[name]}/>}</svg>
 }
-function Modal({close,children,label='title'}:{close:()=>void,children:ReactNode,label?:string}){
+function Modal({anchor,close,children,label='title'}:{anchor?:HTMLButtonElement,close:()=>void,children:ReactNode,label?:string}){
  const dialog=useRef<HTMLDialogElement>(null)
  useLayoutEffect(()=>{
-  const opener=document.activeElement
+  const opener=anchor??document.activeElement
   const el=dialog.current!
   el.showModal()
+  const detach=anchor&&anchorPopup(anchor,el,'card')
   return ()=>{
+   detach?.()
    el.close()
    if(opener instanceof HTMLElement && opener.isConnected)opener.focus({preventScroll:true})
   }
- },[])
+ },[anchor])
  function dismiss(){
   const el=dialog.current!
+  if(!el.open||el.classList.contains('leaving'))return
   if(motionOff())return close()
   el.classList.add('leaving')
   Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(close)
  }
- return <dialog ref={dialog} aria-labelledby={label} onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
+ return <dialog ref={dialog} aria-labelledby={label} onKeyDown={e=>{
+   // A single Escape must only dismiss the top sheet, even in a chain of modal dialogs.
+   if(e.key!=='Escape'||e.defaultPrevented||e.nativeEvent.isComposing)return
+   e.preventDefault()
+   e.stopPropagation()
+   if(!e.repeat)dismiss()
+  }} onCancel={e=>{e.preventDefault();dismiss()}} onClick={e=>{if(e.target===e.currentTarget)dismiss()}}>
   <div className="sheet"><button className="close" aria-label="Close" onClick={dismiss}><Icon name="clear"/></button>{children}</div>
  </dialog>
 }
@@ -119,8 +131,8 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
   const data=new FormData(e.currentTarget)
   if(!amount(String(data.get('spend'))))return setError('Enter a nonnegative whole amount.')
   const body={actual_spend_inr:rupees(String(data.get('spend'))),note:String(data.get('note')).trim()||null}
+  if(!body.note&&body.actual_spend_inr===null)return setError('Enter a note or amount.')
   if(pilot){
-   if(!body.note&&body.actual_spend_inr===null)return setError('Enter a note or amount.')
    const now=new Date().toISOString()
    const visit={...body,id:Date.now(),observed_at:now,created_at:now}
    pageReviews.set(id,[visit,...(pageReviews.get(id)??[])].slice(0,20))
@@ -139,19 +151,28 @@ function VisitForm({id,done}:{id:number,done:(visit:Visit)=>void}){
  return <FeedbackForm className="report" onSubmit={submit}>
   <h3>{pilot?'Private note · clears on refresh':'Write a review'}</h3>
   <label>Venue spend per person (₹, optional)<input type="number" inputMode="numeric" min="0" max={max} name="spend"/></label>
-  <label>Note (optional, up to 280 characters)<textarea name="note" maxLength={280} placeholder="What did you see? Leave out personal details."/></label>
-  <p className="hint">{pilot?'Only visible on this page. Refreshing clears your review.':'Saved on this laptop only.'}</p>
+  <label>Note (optional, up to 280 characters)<textarea aria-describedby="reviewInfo" name="note" maxLength={280} placeholder="What did you see? Leave out personal details."/></label>
+  <p className="hint" id="reviewInfo">{pilot?'Only visible on this page. Refreshing clears your review.':'Saved in this laptop’s database. Anyone using this local installation can read it. Leave out personal details.'}</p>
   {error&&<p role="alert">{error}</p>}
   <button className="primary" disabled={pending}>{pending?'Saving…':pilot?'Save private note':'Save review'}</button>
  </FeedbackForm>
 }
 function ClearStorage({clear}:{clear:()=>void}){
  const [confirm,ask]=useState(false)
- if(!confirm)return <button onClick={()=>ask(true)}>Clear saved places &amp; fares</button>
- return <div className="clearActions" role="group" aria-label="Confirm clearing browser data">
-  Remove all places and fares from this browser?
-  <button onClick={()=>ask(false)}>Cancel</button>
-  <button onClick={()=>{clear();ask(false)}}>Remove all</button>
+ const focus=useRef<HTMLButtonElement>(null)
+ const moveFocus=useRef(false)
+ function prompt(open:boolean){moveFocus.current=true;ask(open)}
+ useLayoutEffect(()=>{
+  if(moveFocus.current)focus.current?.focus()
+  moveFocus.current=false
+ },[confirm])
+ if(!confirm)return <button ref={focus} onClick={()=>prompt(true)}>Clear saved places &amp; fares</button>
+ return <div className="clearActions" role="group" aria-label="Confirm clearing browser data" onKeyDown={e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();prompt(false)}
+ }}>
+  Remove all saved places and fares from this browser?
+  <button ref={focus} onClick={()=>prompt(false)}>Cancel</button>
+  <button onClick={()=>{clear();prompt(false)}}>Remove all</button>
  </div>
 }
 
@@ -192,7 +213,7 @@ function VenueMedia({v,lazy=false,detail=false}:{v:Venue,lazy?:boolean,detail?:b
  const original=imageFor(v)
  const preview=!detail&&photos[v.name]?.src?.replace('.jpg','-card.jpg')
  const src=preview&&failed!==preview&&failed!==original?preview:original
- if(src&&failed!==src)return <img src={src} alt="" loading={lazy?"lazy":"eager"} decoding="async" onError={()=>setFailed(src)}/>
+ if(src&&failed!==src)return <img src={src} alt={detail?(photos[v.name]?.alt??'Listing photo for '+v.name):''} loading={lazy?"lazy":"eager"} decoding="async" onError={()=>setFailed(src)}/>
  return <i aria-hidden="true" className={'categoryMark '+v.category}><Icon name={v.category==='food'?'food':v.category==='movie'?'movie':v.category==='cafe'?'cup':'pin'}/></i>
 }
 
@@ -214,7 +235,7 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
  </div>
  {data.source?.startsWith('https://www.district.in/dining/pune/')&&<a className="galleryLink" href={data.source} target="_blank" rel="noopener noreferrer">View venue photos on District ↗</a>}
  <p>Venue estimate <b>{money(data.avg_spend_inr)} / person</b></p>
- <small>{data.category==='movie'?'Ticket prices vary by screening.':'Half the listed cost for two. Actual spending varies.'}</small>
+ <small>{data.category==='movie'?'Ticket prices vary by screening.':'A planning estimate, not a minimum order. Check prices with the venue.'}</small>
  {children}
  <details><summary>Source · checked {date(data.last_checked_at)}</summary><small>{data.source}</small></details>
  <MapPanel origin={origin} venue={data}/>
@@ -227,7 +248,7 @@ function Place({venue,origin,now,children}:{venue:Venue,origin?:Point,now:number
  }}/> : <button className="primary add" onClick={()=>{write(true);confirm(false)}}>{pilot?'Add private note':'Add review'}</button>}
  {!data.observations.length&&<p>{pilot?'No private notes yet.':'No reviews yet.'}</p>}
  {data.observations.map(o=><div className="report" key={o.id}>
- <p>Spend {money(o.actual_spend_inr)}</p>
+ <p>Spend {money(o.actual_spend_inr)} · {date(o.observed_at,true)} IST</p>
  {o.note&&<blockquote>{o.note}</blockquote>}</div>)}
  </>}</>
 }
@@ -267,7 +288,7 @@ function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
 }
 
 function Dropdown({label,value,choices,pick,children,kind}:{
- label:string,value:string,choices:[string,string][],pick:(v:string)=>void,children:ReactNode,kind:string
+ label:string,value:string,choices:[string,string][],pick:(v:string,trigger:HTMLButtonElement)=>void,children:ReactNode,kind:string
 }){
  const [open,toggle]=useState(false)
  const root=useRef<HTMLDivElement>(null)
@@ -275,33 +296,9 @@ function Dropdown({label,value,choices,pick,children,kind}:{
  function close(){toggle(false);trigger.current?.focus({preventScroll:true})}
  useLayoutEffect(()=>{
   if(!open||!root.current||!trigger.current)return
-  const button=trigger.current
   const panel=root.current.querySelector<HTMLElement>('.pop')!
-  const nav=document.querySelector('.mNav,.sunNav,.compareBar')
-  function position(){
-   const rect=button.getBoundingClientRect()
-   // A wrapped quick-filter row can place either menu at a viewport edge.
-   if(button.closest('.quick')){
-    const left=Math.max(8,Math.min(rect.left,document.documentElement.clientWidth-panel.offsetWidth-8))
-    panel.style.left=left-rect.left+'px'
-    panel.style.right='auto'
-   }
-   const bottom=Math.min(innerHeight,nav?.getBoundingClientRect().top??innerHeight)
-   const below=bottom-rect.bottom-18,above=rect.top-18
-   const up=below<Math.min(315,panel.scrollHeight+2)&&above>below
-   panel.classList.toggle('above',up)
-   const anchor=Math.max(0,Math.min(panel.offsetWidth,button.offsetLeft+rect.width/2-panel.offsetLeft))
-   panel.style.transformOrigin=(anchor<panel.offsetWidth/2?'left ':'right ')+(up?'bottom':'top')
-   panel.style.maxHeight=Math.max(0,Math.min(315,up?above:below))+'px'
-  }
-  position()
   panel.scrollTop=0
-  window.addEventListener('resize',position)
-  window.addEventListener('scroll',position,{passive:true})
-  return ()=>{
-   window.removeEventListener('resize',position)
-   window.removeEventListener('scroll',position)
-  }
+  return anchorPopup(trigger.current,panel,'menu',close)
  },[open])
  useEffect(()=>{
   if(!open)return
@@ -312,17 +309,18 @@ function Dropdown({label,value,choices,pick,children,kind}:{
  return <div className={'dropdown '+kind} ref={root}
   onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
   onKeyDown={e=>{
-   if(e.key==='Escape'){close();return}
+   if(open&&e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return}
    if(!['ArrowDown','ArrowUp'].includes(e.key))return
    e.preventDefault()
    const items=Array.from(root.current!.querySelectorAll<HTMLButtonElement>('.pop button'))
    const i=items.indexOf(document.activeElement as HTMLButtonElement)
+   if(!items.length)return
    toggle(true)
    requestAnimationFrame(()=>items[i<0?(e.key==='ArrowDown'?0:items.length-1):(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus())
   }}>
-  <button ref={trigger} aria-expanded={open} aria-controls={kind+'-choices'} onClick={()=>toggle(current=>!current)}>{children}<i aria-hidden="true"/></button>
+  <button ref={trigger} aria-label={label+' · '+(choices.find(([id])=>id===value)?.[1]||value)} aria-expanded={open} aria-controls={kind+'-choices'} onClick={()=>toggle(current=>!current)}>{children}<i aria-hidden="true"/></button>
   <div className="pop" id={kind+'-choices'} role="group" aria-label={label} inert={!open}>
-   {choices.map(([k,text],i)=><button key={k} style={{animationDelay:i*30+'ms'}} aria-pressed={value===k} onClick={()=>{close();pick(k)}}>{text}</button>)}
+   {choices.map(([k,text],i)=><button key={k} style={{animationDelay:i*30+'ms'}} aria-pressed={value===k} onClick={()=>{close();pick(k,trigger.current!)}}>{text}</button>)}
   </div>
  </div>
 }
@@ -344,11 +342,13 @@ function restore(){
 }
 
 export default function App(){
+ const [notice,showNotice]=useState<Topic>()
  const [accountOpen,openAccount]=useState(!!emailLink)
  const [entry,setEntry]=useState(emailLink)
  const [mobile,setMobile]=useState(()=>matchMedia('(max-width:760px)').matches)
  const [query,search]=useState(resumeView?.query??'')
  useEffect(()=>{
+  releaseStartupData()
   function handleLink(){
    const match=readLink()
    if(match){setEntry(match);openAccount(true)}
@@ -369,9 +369,9 @@ export default function App(){
  const [storageFailed,warn]=useState(false)
  const [venues,setVenues]=useState<Venue[]>(),[error,fail]=useState(false),[retry,reload]=useState(0)
  const [start]=useState(()=>initialPlan(resumeView?.search??location.search))
- const [selected,select]=useState<number[]>(start.ids),[comparing,compare]=useState(false)
+ const [selected,select]=useState<number[]>(start.ids),[comparing,compare]=useState<HTMLButtonElement>()
  const [code,room]=useState(location.pathname.match(/^\/plan\/([a-f0-9]{32})$/)?.[1]||'')
- const [friends,invite]=useState(!!code)
+ const [friends,invite]=useState<{anchor?:HTMLButtonElement}|undefined>(code?{}:undefined)
  const [dark,theme]=useState(true)
  const [home,setHome]=useState(!code&&location.hash!=='#explore'&&(!location.search||location.hash==='#home'))
  const [openNow,setOpenNow]=useState(false)
@@ -388,12 +388,17 @@ export default function App(){
  const [now,tick]=useState(Date.now)
  useEffect(()=>{const id=setInterval(()=>tick(Date.now()),30000);return ()=>clearInterval(id)},[])
  useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light'},[dark])
- const [plan,update]=useState<Plan>(start.plan),[editing,edit]=useState(false),[place,view]=useState<Venue>()
+ const [plan,update]=useState<Plan>(start.plan),[editing,edit]=useState<HTMLButtonElement>()
+ const [detail,view]=useState<{venue:Venue,anchor:HTMLButtonElement}>()
+ const place=detail?.venue
  const [saved,setSaved]=useState<number[]>(initial.saved),[only,showSaved]=useState(resumeView?.saved??false)
  const [revision,renew]=useState(0);const [fares,setFares]=useState<Record<number,string>>(initial.fares),[sort,sortBy]=useState('Featured')
  function persist(nextSaved:number[],nextFares:Record<number,string>){
   try{
-   localStorage.setItem(storeKey,JSON.stringify({saved:nextSaved,fares:nextFares}))
+   if(!nextSaved.length&&!Object.values(nextFares).some(Boolean)){
+    localStorage.removeItem(storeKey)
+    sessionStorage.removeItem(storeKey)
+   }else localStorage.setItem(storeKey,JSON.stringify({saved:nextSaved,fares:nextFares}))
    try{sessionStorage.removeItem(storeKey)}catch{/* Local save succeeded. */}
    warn(false)
   }catch{warn(true)}
@@ -431,7 +436,7 @@ export default function App(){
  const groups:Record<string,string>={fits:'Within budget',priced:'Total estimated',unknown:'Total unknown',over:'Over budget'}
  const priority=Object.keys(groups)
  function apply(p:Plan,reset=false){
-  update(p);edit(false);setOpenNow(false);setRadius('')
+  update(p);edit(undefined);setOpenNow(false);setRadius('')
   if(home&&!reset)explore()
   search('')
   if(reset){select([]);renew(revision+1);change({});showSaved(false);sortBy('Featured')}
@@ -477,7 +482,7 @@ export default function App(){
   const distance=distances?.[v.name]
   const price=total!==null?money(total)+' incl. travel':v.avg_spend_inr===null?'Price unknown':money(v.avg_spend_inr)+' / person'
   return <div key={v.id} className="story" data-category={v.category}>
-   <button className="storyOpen" data-place={v.id} data-category={v.category} onPointerMove={tilt} onPointerLeave={resetTilt} onPointerCancel={resetTilt} onClick={()=>view(v)}>
+   <button className="storyOpen" data-place={v.id} data-category={v.category} onPointerMove={tilt} onPointerLeave={resetTilt} onPointerCancel={resetTilt} aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})}>
     <span className="storyPhoto"><VenueMedia v={v} lazy={lazy}/></span>
     <span className="storyLabel">{categories[v.category]}</span>
     <span className="storyText">
@@ -490,7 +495,7 @@ export default function App(){
    <button className="storySave" aria-label={'Save '+v.name} aria-pressed={isSaved} onClickCapture={e=>saveFeedback(e.currentTarget)} onClick={()=>save(isSaved?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button>
   </div>
  }
- const friendsCard=<button className="friendsBanner" onClick={()=>invite(true)}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
+ const friendsCard=<button className="friendsBanner" aria-haspopup="dialog" onClick={e=>invite({anchor:e.currentTarget})}><Icon name="friends"/><span>Plan with friends<small>Set a budget and vote together.</small></span><Icon name="arrow"/></button>
  const [first,second]=totals
  const difference=first?.total!=null&&second?.total!=null?first.total-second.total:null
  const activeView:View=accountOpen?'account':place?'venue':editing?'planner':comparing?'compare':
@@ -498,14 +503,15 @@ export default function App(){
   term||(home&&(plan.area||plan.category||plan.budget||openNow||radius))?'results':home?'home':'explore'
  useEffect(()=>updateMetadata(activeView,place?.name),[activeView,place?.name])
  const syncButton=<button className="syncAction" onClick={()=>openAccount(true)}>Sync across devices</button>
- const closeAccount=()=>{openAccount(false);setEntry(null)}
+ const closeAccount=()=>{entry?.discard();openAccount(false);setEntry(null)}
  const cost=place&&estimate(place.avg_spend_inr,rupees(fares[place.id]??''),limit)
- return <>
+ return <NoticeProvider open={showNotice}>
+ <button className="skipLink" onClick={()=>document.querySelector<HTMLButtonElement>('.noticeLinks button')?.focus()}>Skip to site information</button>
  {home?<main className="sunset">
   <div className="sunTop">
    <Brand/>
    <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}><Icon name="pin"/>{plan.area||'Pune'}</Dropdown>
-   <button aria-label="Edit plan" onClick={()=>edit(true)}><Icon name="calendar"/></button>
+   <button aria-label="Edit plan" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}><Icon name="calendar"/></button>
   </div>
   <section className="discover">
    <div className="dayHeading"><h1><Reveal>Where to <em>in Pune?</em></Reveal></h1>
@@ -551,7 +557,7 @@ export default function App(){
      <div className="placeGroups">{browseGroups.map(({key,label,places})=>
       <section key={key} aria-label={label}>
        <div className="bundleTitle"><h3>{label}</h3>
-        <button aria-label={'Show all '+label} onClick={()=>{
+        <button aria-label={'See all '+(places.length+1)+' '+label} onClick={()=>{
          update({...plan,category:key})
          document.querySelector<HTMLButtonElement>('.quick [data-category="'+key+'"]')?.focus({preventScroll:true})
          document.querySelector('.quick')?.scrollIntoView({block:'start'})
@@ -563,12 +569,13 @@ export default function App(){
     </>}
    </section>
   </section>
+  <NoticeLinks/>
   <nav className="sunNav" aria-label="Main">
    <button aria-current="page" onClick={goHome}><Icon name="home"/>Home</button>
    <button onClick={()=>{search('');explore()}}><Icon name="explore"/>Explore</button>
-   {!mobile&&<button className="create" onClick={()=>edit(true)}>✦ Create outing plan</button>}
+   {!mobile&&<button className="create" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}>✦ Create outing plan</button>}
    <button onClick={()=>{goHome();explore(true)}}><Icon name="heart"/>Saved</button>
-   <button onClick={()=>{if(picked.length===2)compare(true);else{search('');explore();choose(true)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
+   <button aria-haspopup={picked.length===2?'dialog':undefined} onClick={e=>{if(picked.length===2)compare(e.currentTarget);else{search('');explore();choose(true)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
   </nav>
  </main>:mobile?<main className="mobileHome">
   <div className="mTop"><Brand/>
@@ -577,23 +584,23 @@ export default function App(){
   <h1><Reveal key={activeView}>{only?'Saved places':choosing?'Choose two places':'Explore Pune'}</Reveal></h1>
   {only&&syncButton}
   <div className="mSearch"><label><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
-   <button className="mFilter" aria-label="Edit plan and settings" onClick={()=>edit(true)}><Icon name="tune"/></button></div>
+   <button className="mFilter" aria-label="Edit plan and settings" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}><Icon name="tune"/></button></div>
   <div className="mTabs" role="group" aria-label="Category">
    {[{key:'',label:'All'},...collections.filter(c=>all.some(v=>v.category===c.key))].map(c=>
     <button key={c.key} aria-pressed={plan.category===c.key} onClick={()=>{update({...plan,category:c.key})}}>{c.label}</button>)}
   </div>
-  {limit!==null&&<button className="mBudget" onClick={()=>edit(true)}>Budget {money(limit)} per person · Edit</button>}
+  {limit!==null&&<button className="mBudget" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}>Budget {money(limit)} per person · Edit</button>}
   {error?<div role="alert">Couldn’t load places. <button onClick={()=>{fail(false);reload(retry+1)}}>Retry</button></div>:!venues?<LoadingPlaces/>:<>
    <div className="mHeading"><h2>{choosing?'Compare '+picked.length+' of 2':only?'Saved ('+matches.length+')':query?'Search results':collections.find(c=>c.key===plan.category)?.label||'Places to compare'}</h2>
     <Dropdown kind="sort" label="Sort" value={sort} choices={['Featured','Lowest spend','Lowest total'].map(s=>[s,s==='Featured'&&distances?'Nearest':s])} pick={sortBy}>Sort</Dropdown></div>
    {selected.length>0&&<div className="mPicks">{picked.map(v=><button key={v.id} aria-label={'Remove '+v.name} onClick={()=>togglePick(v.id)}>{v.name} ×</button>)}
-    {picked.length===2&&<button className="primary" onClick={()=>compare(true)}>Compare both</button>}</div>}
+    {picked.length===2&&<button className="primary" aria-haspopup="dialog" onClick={e=>compare(e.currentTarget)}>Compare both</button>}</div>}
    {!featured.length&&<div className="notice"><b>{only&&!saved.length?'No saved places yet':!matches.length?'No places match these filters':'No matches within your budget'}</b><button onClick={()=>{apply(empty);showSaved(false);choose(false)}}>Clear filters ↗</button></div>}
    {budgetSummary}
    <div className="mList">
    {ordered.map(({v,total,status},index)=>
     <article key={v.id} data-venue={v.id}>
-     <button className="mOpen" onClick={()=>view(v)}>
+     <button className="mOpen" aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})}>
       <VenueMedia v={v} lazy={index>=4}/>
       <span><b>{v.name}</b><small>{v.area} · {categories[v.category]}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''}</small>
        <span className="mPrice">{total!==null?money(total)+' total / person':v.avg_spend_inr==null?'Price unknown':<>{money(v.avg_spend_inr)} / person <small>+ travel</small></>}</span>
@@ -602,37 +609,39 @@ export default function App(){
      <button className="mPick" aria-label={(selected.includes(v.id)?'Remove from comparison ':'Compare ')+v.name} aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>togglePick(v.id)}><Swap icon value={selected.includes(v.id)?'✓':'+'}/></button>
     </article>)}
    </div>
-   <p className="hint">{storageFailed?'Storage unavailable. Changes may be lost on refresh.':'Estimates per person. Open a place for fares, hours, sources and image credits.'}</p>
+   <p className="hint">{storageFailed?'Storage unavailable. Changes may not persist.':'Estimates per person. Open a place for fares, hours, sources and image credits.'}</p>
   </>}
+  <NoticeLinks/>
   <nav className="mNav" aria-label="Mobile navigation">
    <button onClick={goHome}><Icon name="home"/>Home</button>
    <button aria-current={!only&&!choosing?'page':undefined} onClick={()=>openTab(false)}><Icon name="explore"/>Explore</button>
    <button aria-current={only?'page':undefined} onClick={()=>openTab(true)}><Icon name="heart"/>Saved</button>
-   <button aria-current={choosing?'page':undefined} onClick={()=>{if(picked.length===2)compare(true);else{choose(true);showSaved(false);search('');window.scrollTo(0,0)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
-   <button onClick={()=>invite(true)}><Icon name="friends"/>Friends</button>
+   <button aria-current={choosing?'page':undefined} aria-haspopup={picked.length===2?'dialog':undefined} onClick={e=>{if(picked.length===2)compare(e.currentTarget);else{choose(true);showSaved(false);search('');window.scrollTo(0,0)}}}><Icon name="compare"/>Compare{picked.length?' '+picked.length:''}</button>
+   <button aria-haspopup="dialog" onClick={e=>invite({anchor:e.currentTarget})}><Icon name="friends"/>Friends</button>
   </nav>
  </main>:<>
  <header className="exploreHeader" id="collections" tabIndex={-1}>
-  <nav className="wrap"><Brand/>
+  <nav className="wrap" aria-label="Main"><Brand/>
   <div className="dock"><button onClick={goHome}>Home</button><button aria-pressed={!only} onClick={()=>openTab(false)}>Explore</button><button aria-pressed={only} onClick={()=>openTab(true)}><Icon name="heart"/> Saved {saved.length||''}</button></div>
   </nav>
  </header>
  <main className="wrap">
+  <h1 className="srOnly">{only?'Saved places':choosing?'Compare places':'Explore Pune'}</h1>
   <div className="bar">
    <Dropdown kind="area" label="Area" value={plan.area} choices={[['','Pune city'],...[...new Set(all.map(v=>v.area))].sort().map((a):[string,string]=>[a,a])]} pick={area=>update({...plan,area})}>
     <Icon name="pin"/><span><small>Area</small>{plan.area||'Pune city'}</span></Dropdown>
    <Dropdown kind="category" label="Category" value={plan.category} choices={[['','All places'],...Object.entries(categories).filter(([k])=>all.some(v=>v.category===k))]} pick={category=>update({...plan,category})}>
     <Icon name="cup"/><span><small>Category</small>{categories[plan.category]||'All places'}</span></Dropdown>
-   <Dropdown kind="budget" label="Per person" value={plan.budget} choices={[['','Any budget'],...[100,300,500,800].map((n):[string,string]=>[String(n),money(n)]),['custom','Custom amount…']]} pick={budget=>budget==='custom'?edit(true):update({...plan,budget})}>
+   <Dropdown kind="budget" label="Per person" value={plan.budget} choices={[['','Any budget'],...[100,300,500,800].map((n):[string,string]=>[String(n),money(n)]),['custom','Custom amount…']]} pick={(budget,button)=>budget==='custom'?edit(button):update({...plan,budget})}>
     <Icon name="wallet"/><span><small>Per person</small>{limit===null?'Any budget':money(limit)}</span></Dropdown>
-   <button className="primary" onClick={()=>edit(true)}><Icon name="tune"/> Edit plan</button>
+   <button className="primary" aria-haspopup="dialog" onClick={e=>edit(e.currentTarget)}><Icon name="tune"/> Edit plan</button>
   </div>
   <label className="exploreSearch"><Icon name="search"/><input type="search" placeholder="Search places or areas" aria-label="Search places or areas" value={query} onChange={e=>search(e.target.value)}/></label>
-  <div className="extras"><button onClick={()=>invite(true)}>Plan with friends</button>
+  <div className="extras"><button aria-haspopup="dialog" onClick={e=>invite({anchor:e.currentTarget})}>Plan with friends</button>
    {only&&syncButton}
-   <Copy label="Copy plan link" text={location.origin+link}/>
-   <button aria-pressed={dark} onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
-   <ClearStorage clear={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
+   <Copy label="Copy plan link" text={location.origin+link} disclosure="Includes selected filters, budget and compared places. Excludes fares."/>
+   <button onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
+   <ClearStorage clear={()=>{forgetReturn();setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
   </div>
   <div className="nearby">
    <Icon name="pin"/><div><b role="status"><Swap value={status}/></b>
@@ -653,26 +662,27 @@ export default function App(){
     <div className="grid">
     {items.map(({v,total,status})=>
     <article key={v.id} data-venue={v.id}>
-     <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt} onPointerCancel={resetTilt}><button onClick={()=>view(v)} aria-label={'View '+v.name}><VenueMedia v={v} lazy/></button>
+     <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt} onPointerCancel={resetTilt}><button aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})} aria-label={'View '+v.name}><VenueMedia v={v} lazy/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClickCapture={e=>saveFeedback(e.currentTarget)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
      <div className="body"><h4>{v.name}</h4><small className={'budgetState '+status}>{groups[status]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
      <small>{profiles[v.name]?.[1]}</small><Hours venue={v} now={now}/>
-     <button className="pick" aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
+     <button className="pick" aria-label={(selected.includes(v.id)?'Selected · Remove from comparison ':'Compare ')+v.name} aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
-     <div className="line"><div><small>Total / person</small><b aria-live="polite" aria-atomic="true">{total!==null&&'₹'}<NumberPop value={total}/></b></div><button className="view" onClick={()=>view(v)}>Details <Icon name="arrow"/></button></div>
-     <small>{v.category==='movie'?'BookMyShow':'District'} · Checked {date(v.last_checked_at)}</small></div>
+      <div className="line"><div><small>Total / person</small><b aria-live="polite" aria-atomic="true">{total!==null&&'₹'}<NumberPop value={total}/></b></div><button className="view" aria-label={'Details for '+v.name} aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})}>Details <Icon name="arrow"/></button></div>
+     <small>{v.source.startsWith('https://in.bookmyshow.com/')?'BookMyShow':v.source.startsWith('https://www.district.in/')?'District':'Venue record'} · Checked {date(v.last_checked_at)}</small></div>
     </article>)}
     </div>
    </section>)}
-  <p className="hint">Estimates use half the District listing price for two. Photos are credited in Details. Listing photos may differ from current interiors.</p>
-  <p className="hint">{storageFailed?'Storage unavailable. Refreshing may clear your choices.':'Saved places and applied fares stay in this browser until cleared. Shared links contain filters and comparison IDs only.'}</p>
+  <p className="hint">Dining estimates generally use half the District listing price for two. Photos are credited in Details. Listing photos may differ from current interiors.</p>
+  <p className="hint">{storageFailed?'Storage unavailable. Changes may not persist.':'Saved places and fares stay here unless you sync. Plan links can include your area, category, budget and compared places.'}</p>
   </>}
+ <NoticeLinks/>
  </main>
- {picked.length>0&&<div className="compareBar"><button onClick={()=>select([])}>Clear</button><button className="primary" disabled={picked.length!==2} onClick={()=>compare(true)}>Compare ({picked.length}/2)</button></div>}
+ {picked.length>0&&<div className="compareBar"><button onClick={()=>select([])}>Clear</button><button className="primary" aria-haspopup="dialog" disabled={picked.length!==2} onClick={e=>compare(e.currentTarget)}>Compare ({picked.length}/2)</button></div>}
  </>}
- {friends&&<Modal close={()=>{invite(false);room('')}}><Friends key={code} sync={syncButton} venues={all} code={code} enter={room} fares={fares} renderFare={id=><Fare value={fares[id]??''} onApply={s=>change({...fares,[id]:s})}/>}/></Modal>}
- {comparing&&<Modal close={()=>compare(false)}><h2 id="title">Compare places</h2>
+ {friends&&<Modal anchor={friends.anchor} close={()=>{invite(undefined);room('')}}><Friends key={code} sync={syncButton} venues={all} code={code} enter={room} fares={fares} renderFare={id=><Fare value={fares[id]??''} onApply={s=>change({...fares,[id]:s})}/>}/></Modal>}
+ {comparing&&<Modal anchor={comparing} close={()=>compare(undefined)}><h2 id="title">Compare places</h2>
  {totals.length===2&&<p className="compareNote" aria-live="polite">{difference===null?'Check venue prices and add both round-trip fares to compare totals.':difference===0?'Both outings cost the same per person.':(difference<0?first:second).v.name+' costs '+money(Math.abs(difference))+' less per person including travel.'}</p>}
  <div className="duo" role="group" aria-label="Per-person cost comparison">{totals.map(({v,total,status})=><section key={v.id}>
  <VenueMedia v={v}/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
@@ -681,18 +691,18 @@ export default function App(){
  <Fare value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/>
  <small>Total / person</small><strong className={status}>{total!==null&&'₹'}<NumberPop value={total}/></strong><small>{groups[status]}</small>
  </section>)}</div>
- <Copy text={summaryText} label="Copy WhatsApp summary"/><small>Use Apply after editing a fare. The summary includes your estimated totals. Fares stay off the link.</small>
+ <Copy text={summaryText} label="Copy WhatsApp summary" disclosure="Includes totals with applied fares and a plan link that can include your budget. Copying does not send a message."/>
  </Modal>}
- {editing&&<Modal close={()=>edit(false)}><Planner all={all} current={plan} apply={apply}/>
+ {editing&&<Modal anchor={editing} close={()=>edit(undefined)}><Planner all={all} current={plan} apply={apply}/>
   {mobile&&<div className="mSettings">
    <p role="status">{status}</p>
    {near?<button onClick={disable}>Turn off location</button>:<button onClick={detect}>Locate me</button>}
    <button onClick={()=>theme(!dark)}>{dark?'Light mode':'Dark mode'}</button>
-   <Copy label="Copy plan link" text={location.origin+link}/>
-   <ClearStorage clear={()=>{setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
+   <Copy label="Copy plan link" text={location.origin+link} disclosure="Includes selected filters, budget and compared places. Excludes fares."/>
+   <ClearStorage clear={()=>{forgetReturn();setSaved([]);setFares({});persist([],{});renew(x=>x+1)}}/>
   </div>}
  </Modal>}
- {place&&<Modal close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}>
+ {place&&<Modal anchor={detail.anchor} close={()=>view(undefined)}><Place venue={place} now={now} origin={near?.point}>
   {cost&&<div className="mDetail">
    <Fare value={fares[place.id]??''} onApply={s=>change({...fares,[place.id]:s})}/>
    <p>Total / person <b>{money(cost.total)}</b> · {groups[cost.status]}</p>
@@ -701,9 +711,10 @@ export default function App(){
   </div>}
  </Place></Modal>}
  {accountOpen&&<Modal close={closeAccount} label="accountTitle">
-  <Account key={entry?.[1]||'sync'} remember={()=>rememberView(only,query,link)} link={entry} close={closeAccount} guest={{saved,fares,plan,ids:selected}}
+  <Account key={entry?.action||'sync'} remember={()=>rememberView(only,query,link)} link={entry} close={closeAccount} guest={{saved,fares,plan,ids:selected}}
    names={new Map(all.map(v=>[v.id,v.name]))}
    apply={s=>{setSaved(s.saved);setFares(s.fares);update(s.plan);select(s.ids);persist(s.saved,s.fares)}}/>
  </Modal>}
- </>
+ {notice&&<Modal label="noticeTitle" close={()=>showNotice(undefined)}><Notice topic={notice}/></Modal>}
+ </NoticeProvider>
 }

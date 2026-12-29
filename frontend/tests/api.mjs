@@ -2,6 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {api,ApiError} from '../src/api.ts'
 
+test('guest calls never attach the signed-in account cookie',async t=>{
+ const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({}))
+ await api('venues')
+ await api('rooms',{method:'POST',credentials:'include'})
+ for(const call of fetch.mock.calls)assert.equal(call.arguments[1].credentials,'omit')
+})
+
 test('a failed write and a rate limited read are never replayed',async t=>{
  const fetch=t.mock.method(globalThis,'fetch',async(_,init)=>new Response(null,{status:init.method==='POST'?503:429}))
  await assert.rejects(api('rooms',{method:'POST'}),e=>e instanceof ApiError&&e.status===503)

@@ -102,7 +102,7 @@ async fn list(State(pool): State<PgPool>, Query(f): Query<Filters>) -> Result<Js
     {
         return Err(error(StatusCode::BAD_REQUEST, "Invalid area, category or budget"));
     }
-    // Unknown spending stays visible. Travel never enters the database.
+    // Venue reads exclude travel. Fares can be stored separately by explicit account sync.
     let venues = sqlx::query_scalar::<_, Value>(
         "SELECT to_jsonb(v) FROM venues v
          WHERE ($1::text IS NULL OR area = $1)
@@ -147,7 +147,9 @@ async fn observe(
     Path(id): Path<i64>,
     Json(input): Json<Observation>,
 ) -> Result<Response> {
-    if input.crowd_level.is_some_and(|level| !(1..=5).contains(&level))
+    if (input.crowd_level.is_none() && input.actual_spend_inr.is_none()
+        && input.note.as_deref().is_none_or(|note| note.trim().is_empty()))
+        || input.crowd_level.is_some_and(|level| !(1..=5).contains(&level))
         || input.actual_spend_inr.is_some_and(|n| n < 0)
         || input.note.as_ref().is_some_and(|s| s.chars().count() > 280 || s.contains('\0'))
     {

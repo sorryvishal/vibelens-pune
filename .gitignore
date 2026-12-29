@@ -6,6 +6,7 @@ dist/
 frontend/test-output/
 frontend/dist-test/
 frontend/dist-pilot/
+frontend/dist-private/
 *.local
 *.pem
 *.key

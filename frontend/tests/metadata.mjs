@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {metadata} from '../src/metadata.ts'
+import config from '../vite.config.js'
+import assets from '../public-assets.json' with {type:'json'}
 
 const read=file=>readFileSync(new URL('../'+file,import.meta.url))
 const html=read('index.html').toString()
@@ -28,6 +30,29 @@ test('public preview and fallback stay aligned without a deployment hostname',()
  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
  assert.equal(png.readUInt32BE(16),1200)
  assert.equal(png.readUInt32BE(20),630)
+})
+test('ordinary and pilot builds emit only reviewed public media and reject a swapped file',()=>{
+ const allowed=Object.keys(assets).sort()
+ const docker=read('../.dockerignore').toString().split(/\r?\n/)
+ assert.deepEqual(docker.filter(line=>line.startsWith('!frontend/public/')).map(line=>line.split('/').at(-1)).sort(),allowed)
+ assert(docker.includes('!frontend/public-assets.json'))
+ for(const mode of ['production','pilot']){
+  const {build,plugins,define}=config({mode,command:'build'})
+  assert.equal(build.copyPublicDir,false)
+  assert.equal(define['import.meta.env.LOCAL_PHOTOS'],'{}')
+  const emitted=[]
+  const context={emitFile:file=>emitted.push(file.fileName)}
+  const source=plugins.find(plugin=>plugin.name==='reviewed-public-assets')
+  source.generateBundle.call(context)
+  plugins.find(plugin=>plugin.name==='private-venue-preview').generateBundle.call(context)
+  assert.deepEqual(emitted.sort(),allowed)
+  // In-memory mismatch only. Never change a source asset on disk.
+  const digest=assets['pin.svg']
+  try{
+   assets['pin.svg']='0'.repeat(64)
+   assert.throws(()=>source.generateBundle.call(context),/Public artwork changed/)
+  }finally{assets['pin.svg']=digest}
+ }
 })
 test('distinct view titles and descriptions ignore personal data',()=>{
  const views=['home','results','explore','saved','compare','planner','friends','venue','account']

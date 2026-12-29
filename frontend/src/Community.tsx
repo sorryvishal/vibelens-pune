@@ -2,9 +2,10 @@ import {FeedbackForm} from './motion/validation'
 import {burst} from './motion/effects'
 import {Check,Success,Swap} from './motion/Feedback'
 import {checked,listingFor,cinemas,alternateDeccan} from './venues'
-import {useEffect,useState} from 'react'
+import {NoticeLink} from './Notices'
+import {useEffect,useId,useState} from 'react'
 import {api,ApiError,date,money,type Venue} from './api'
-import {amount,bucket,hours,summary,today,type Report} from './outing'
+import {amount,bucket,hours,summary,today,visibleReports,type Report} from './outing'
 
 export function Hours({venue:v,now}:{venue:Venue,now:number}){
  const text=hours(v,now)
@@ -44,13 +45,17 @@ export function CheckIn({id,now}:{id:number,now:number}){
   api<Report[]>(path,{signal:controller.signal}).then(r=>{if(!controller.signal.aborted){received(Date.now());set(r);fail(false)}}).catch(()=>{if(!controller.signal.aborted)fail(true)})
   return ()=>controller.abort()
  },[path,retry])
+ const visible=reports&&visibleReports(reports,asOf)
  return <section className="community" aria-label="Community check-ins"><h3>At this time · {bucket(asOf)}</h3>
  <p role="status">{failed?'Reports unavailable':reports?summary(reports,asOf):'Checking reports…'}</p>
  {failed&&<button onClick={()=>refresh(retry+1)}>Retry reports</button>}
- {reports&&reports.length>0&&<details><summary>Recent firsthand reports</summary>{reports.slice(0,10).map((r,i)=><p key={i}>{date(r.reported_at,true)} · {r.seating} {r.conversation} {r.outdoor_quieter===true?'· Quieter outdoors':r.outdoor_quieter===false?'· No quieter outdoors':''} {r.spend!=null?money(r.spend):''}</p>)}</details>}
+ {visible&&visible.length>0&&<details><summary>Recent firsthand reports</summary>{visible.slice(0,10).map((r,i)=><p key={i}>{date(r.reported_at,true)} · {r.seating} {r.conversation} {r.outdoor_quieter===true?'· Quieter outdoors':r.outdoor_quieter===false?'· No quieter outdoors':''} {r.spend!=null?money(r.spend):''}</p>)}</details>}
  <details><summary>Check in now</summary>
+ <p>Anyone who opens this venue can see the time and your report. You can’t remove it yourself once posted.</p>
+ <NoticeLink topic="privacy"/>
  <FeedbackForm className="compact" onSubmit={async e=>{
   e.preventDefault()
+  if(status==='Sending…')return
   const form=e.currentTarget,f=new FormData(form),outside=f.get('outside')
   say('Sending…')
   try{
@@ -67,13 +72,16 @@ export function CheckIn({id,now}:{id:number,now:number}){
  <label>Conversation (optional)<select name="voice"><option value="">Unknown</option><option value="Quiet">Quiet · normal voice</option><option value="Lively">Lively · easy to talk</option><option value="Loud">Loud · raise your voice</option></select></label>
  <label>Quieter outdoors?<select name="outside"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></label>
  <label>Spend per person (₹, optional)<input inputMode="numeric" value={cost} onChange={e=>{if(amount(e.target.value))spend(e.target.value)}}/></label>
- <label className="consent"><Check/> I’m here and agree to publish these choices and the time for 30 days.</label>
+ <label className="consent"><Check/> I’m here and agree to share this venue, my choices, any spend and the time publicly for up to 30 days.</label>
  <button className="primary" disabled={status==='Sending…'}>Post check-in</button>
  </FeedbackForm><p role="status" aria-atomic="true"><Swap value={status}/></p></details></section>
 }
-export function Copy({text,label}:{text:string,label:string}){
+export function Copy({text,label,disclosure}:{text:string,label:string,disclosure?:string}){
+ const id=useId()
  const [state,set]=useState('')
  const [copyCount,copied]=useState(0)
- return <><button onClick={async()=>{try{await navigator.clipboard.writeText(text);set('Copied');copied(n=>n+1)}catch{set('Copy manually')}}}>{label}</button>
- {state&&<small role="status">{state==='Copied'&&<Success key={copyCount}/>}<Swap value={state}/></small>}{state==='Copy manually'&&<textarea readOnly value={text} onFocus={e=>e.target.select()}/>}</>
+ return <div className="copyAction">
+ {disclosure&&<small id={id}>{disclosure}</small>}
+ <button type="button" aria-describedby={disclosure?id:undefined} onClick={async()=>{try{await navigator.clipboard.writeText(text);set('Copied');copied(n=>n+1)}catch{set('Copy manually')}}}>{label}</button>
+ {state&&<small role="status">{state==='Copied'&&<Success key={copyCount}/>}<Swap value={state}/></small>}{state==='Copy manually'&&<textarea readOnly aria-label={label+' manually'} value={text} onFocus={e=>e.target.select()}/>}</div>
 }

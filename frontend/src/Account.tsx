@@ -1,6 +1,7 @@
 import {FeedbackForm} from './motion/validation'
 import {useEffect,useRef,useState,type FormEvent} from 'react'
-import {account,type Profile} from './auth'
+import {NoticeLink} from './Notices'
+import {account,forgetReturn,type EmailLink,type Profile} from './auth'
 import {mergeGuest,type Choices,type Snapshot} from './guestMerge'
 import './account.css'
 
@@ -9,8 +10,8 @@ const labels={login:'Sign in',register:'Create account',forgot:'Request password
 type Action=keyof typeof labels
 
 export function Account({guest,apply,close,link,names,remember}:{remember:()=>void,guest:Snapshot,apply:(s:Snapshot)=>void,close:()=>void,
- link:RegExpMatchArray|null,names:Map<number,string>}){
- const [action,setAction]=useState<Action>(link?.[1]==='verify'?'verify':link?'reset':'login')
+ link:EmailLink,names:Map<number,string>}){
+ const [action,setAction]=useState<Action>(link?.action==='verify'?'verify':link?'reset':'login')
  const [profile,setProfile]=useState<Profile>()
  const [error,setError]=useState(''),[status,say]=useState(''),[busy,setBusy]=useState(!link)
  const [choices,choose]=useState<Choices>({})
@@ -43,15 +44,18 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
   return ()=>{active=false}
  },[link])
  useEffect(()=>{if(error)alert.current?.focus();else title.current?.focus()},[error,action,authenticated])
- function go(next:Action,message=''){setAction(next);setError('');say(message)}
+ function go(next:Action,message=''){link?.discard();setAction(next);setError('');say(message)}
  function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault()
   const fields=Object.fromEntries(new FormData(e.currentTarget))
   void run(async()=>{
+   // Email secrets belong only to the operation that issued the link.
+   const token=link?.tokenFor(action)
+   const result=await account<{message?:string}>(action,{...fields,session:profile?.session,token})
    if(['register','resend','forgot'].includes(action))remember()
-   const result=await account<{message?:string}>(action,{...fields,session:profile?.session,token:link?.[2]})
    if(action==='login'){
     if(!(await refresh()).signedIn)throw Error('Session cookie unavailable. Use a secure browser window.')
+    forgetReturn()
    }else if(action==='change'||action==='delete'){
     setProfile(undefined)
     go('login',action==='delete'?'Account deleted. Local guest data remains.':'Password changed. Sign in again.')
@@ -69,6 +73,7 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
  return <section className="account">
   <h2 tabIndex={-1} id="accountTitle" ref={title}>{management?'Sync and account':labels[action]}</h2>
   <p>Sync saved places, return fares and your current plan across devices. You can always continue as a guest.</p>
+  {!authenticated&&<p>Sign-in uses a seven-day session cookie. Email links expire after 30 minutes. <NoticeLink topic="privacy"/> <NoticeLink topic="storage"/></p>}
   {error&&<p role="alert" id="accountError" ref={alert} tabIndex={-1}>{error}</p>}
   <p role="status" aria-atomic="true">{busy?'Please wait…':status}</p>
   <fieldset disabled={busy}>
@@ -103,7 +108,8 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
    <h3>Choose what to keep</h3>
    <p>Device · {guest.saved.length} saved · {describe(guest)}</p>
    <p>Account · {remote.saved.length} saved · {describe(remote)}</p>
-   <p>Merge combines saved places once and keeps known fares. No automatic uploads. Merged data stays on this device after sign-out.</p>
+   <p>Merge uploads saved places, applied return fares, area, category, budget and compared places. It combines saved lists, so a place removed locally can return. Nothing syncs automatically. Local copies remain after sign-out.</p>
+   <NoticeLink topic="privacy"/>
    {pending.conflicts.map(id=><label key={id}>{id==='plan'?'Which plan?':'Return fare for '+(names.get(+id)||'place '+id)}
     <select value={choices[id]||''} onChange={e=>choose({...choices,[id]:e.target.value as Choices[string]})}>
      <option value="">Choose one</option>
@@ -129,7 +135,7 @@ export function Account({guest,apply,close,link,names,remember}:{remember:()=>vo
     })}>Export account data</button>
     <button onClick={()=>go('delete')}>Delete account</button>
    </details>
-   <button onClick={()=>run(async()=>{await account('logout');setProfile(undefined);go('login','Signed out. Local data remains on this device.');await refresh()})}>Sign out</button>
+   <button onClick={()=>run(async()=>{await account('logout');forgetReturn();setProfile(undefined);go('login','Signed out. Local data remains on this device.');await refresh()})}>Sign out</button>
   </>
  }
 }

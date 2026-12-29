@@ -105,7 +105,7 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
   const start=performance.now()
   // Only fixed labels. Never include invite paths, IPs, queries or bodies.
   res.once('finish',()=>{
-   const route=req.url.startsWith('/api/rooms')?'rooms':req.url.startsWith('/api/venues')?
+   const route=req.url.startsWith('/api/account/')?'account':req.url.startsWith('/api/rooms')?'rooms':req.url.startsWith('/api/venues')?
     (req.url.endsWith('/checkins')?'checkins':'venues'):req.url==='/healthz'?'health':'static'
    const durationMs=performance.now()-start
    if(res.statusCode>=500)logFailure(JSON.stringify({event:'gateway_failure',route,status:res.statusCode,durationMs:Math.round(durationMs)}))
@@ -125,8 +125,14 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
+  res.setHeader('X-Frame-Options','DENY')
+  res.setHeader('X-DNS-Prefetch-Control','off')
+  if(req.url.startsWith('/api/')||req.url.startsWith('/plan/')||req.url.includes('?')){
+   res.setHeader('X-Robots-Tag','noindex, nofollow')
+   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+  }
   res.setHeader('Permissions-Policy','geolocation=(self), camera=(), microphone=()')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-src https://www.google.com; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'")
   try{
    const path=req.url
    if(path.startsWith('/api/account/'))return accountProxy(req,res,'https://'+host,upstream,token,trustProxy)

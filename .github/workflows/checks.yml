@@ -15,7 +15,7 @@ jobs:
           node-version: 24
       - run: npm ci --prefix frontend
       - run: npm --prefix frontend run typecheck
-      - run: node --test frontend/tests/guestMerge.mjs
+      - run: node --test frontend/tests/guestMerge.mjs frontend/tests/privacy.mjs frontend/tests/motion.mjs frontend/tests/metadata.mjs
       - run: npm run lint
       - run: node frontend/tests/budget.mjs
       - run: node frontend/tests/nearby.mjs

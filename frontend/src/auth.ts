@@ -18,27 +18,53 @@ export async function account<T=Profile>(action:string,body:object={}):Promise<T
 }
 class AccountError extends Error {}
 const resumeKey='vl:account-return'
+let expiry:ReturnType<typeof setTimeout>|undefined
+export function forgetReturn(){
+ clearTimeout(expiry)
+ try{sessionStorage.removeItem(resumeKey)}catch{/* Storage can be disabled. */}
+}
 export function rememberView(saved:boolean,query:string,plan:string){
  try{
-  sessionStorage.setItem(resumeKey,JSON.stringify({saved,query,plan,path:location.pathname,hash:location.hash,until:Date.now()+1800000}))
+  const hash=location.hash==='#explore'?'#explore':'#home'
+  const path=location.pathname
+  if(!/^\/(plan\/[a-f0-9]{32})?$/.test(path))return
+  sessionStorage.setItem(resumeKey,JSON.stringify({saved,query,plan,path,hash,until:Date.now()+1800000}))
+  clearTimeout(expiry)
+  expiry=setTimeout(forgetReturn,1800000)
  }catch{/* The requesting tab can still complete login in place. */}
 }
 export function readLink(){
  const match=location.hash.match(/^#(verify|reset)=(.*)$/)
- if(match)history.replaceState(null,'',location.pathname+location.search)
- return match
+ if(!match)return null
+ history.replaceState(null,'',location.pathname+location.search)
+ const action=match[1]
+ let proof=/^[a-f0-9]{64}$/.test(match[2])?match[2]:''
+ return {
+  action,
+  tokenFor:(operation:string)=>operation===action?proof:undefined,
+  discard:()=>{proof=''}
+ }
 }
-export const emailLink=readLink()
+export type EmailLink=ReturnType<typeof readLink>
+export let emailLink=readLink()
 function restoreView(){
- if(!emailLink)return
  try{
   const v=JSON.parse(sessionStorage.getItem(resumeKey)||'null')
-  sessionStorage.removeItem(resumeKey)
-  if(!v||!(v.until>Date.now())||typeof v.query!=='string'||typeof v.plan!=='string'||
+  if(!v)return
+  const remaining=v.until-Date.now()
+  if(!Number.isFinite(remaining)||remaining<=0||remaining>1800000)return forgetReturn()
+  if(!emailLink){expiry=setTimeout(forgetReturn,remaining);return}
+  forgetReturn()
+  if(typeof v.query!=='string'||typeof v.plan!=='string'||typeof v.path!=='string'||
      !/^\/(plan\/[a-f0-9]{32})?$/.test(v.path)||!/^\/(\?[^#]*)?$/.test(v.plan))return
   const hash=v.hash==='#explore'?'#explore':'#home'
   history.replaceState(null,'',v.path==='/'?v.plan+hash:v.path)
   return {saved:v.saved===true,query:v.query,search:v.plan.slice(1)}
- }catch{return}
+ }catch{forgetReturn()}
 }
-export const resumeView=restoreView()
+export let resumeView=restoreView()
+// Initial state has been transferred to App. Do not keep a second module-level copy.
+export function releaseStartupData(){
+ emailLink=null
+ resumeView=undefined
+}

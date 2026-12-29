@@ -1,6 +1,7 @@
 // Run against a pilot build, never the private preview.
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import {resolve,relative} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createServer} from 'node:http'
@@ -11,6 +12,7 @@ import {tmpdir} from 'node:os'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
 const dist=resolve(root,process.argv[2]||'dist')
+assert([resolve(root,'dist'),resolve(root,'dist-pilot')].includes(dist),'Expected a pilot output directory')
 const files=new Map()
 const originals=['goodluck.jpg','roopali.jpg','vaishali.jpg']
 const photos=originals.flatMap(name=>[name,name.replace('.jpg','-card.jpg')])
@@ -24,7 +26,13 @@ for(const item of readdirSync(dist,{recursive:true,withFileTypes:true})){
  else assert(!data.includes('private-photos'),'Private photo reference')
  files.set('/'+name,data)
 }
-for(const file of ['index.html','social-preview.png',...photos])assert(files.has('/'+file))
+const reviewed=JSON.parse(readFileSync(resolve(root,'public-assets.json'),'utf8'))
+assert.deepEqual(Object.keys(reviewed).sort(),['pin.svg','social-preview.png',...photos].sort())
+assert(files.has('/index.html'))
+for(const [name,digest] of Object.entries(reviewed)){
+ assert(files.has('/'+name),'Missing reviewed public asset')
+ assert.equal(createHash('sha256').update(files.get('/'+name)).digest('hex'),digest,'Public artwork differs from review')
+}
 for(const name of originals)assert(files.get('/'+name.replace('.jpg','-card.jpg')).length<files.get('/'+name).length)
 console.log('Pilot originals, previews and artifact allowlist passed')
 
@@ -38,7 +46,9 @@ function fixture(){
  }))
  let members=[]
  window.writes=[]
+ window.unexpectedWrites=0
  window.fetch=async(path,options={})=>{
+  if(options.method==='POST'&&!path.startsWith('/api/rooms'))window.unexpectedWrites++
   if(path==='/api/venues')return Response.json(places)
   if(path==='/api/venues/1')return Response.json({...places[0],observations:[]})
   if(path.endsWith('/checkins'))return Response.json([])
@@ -73,6 +83,13 @@ async function check(){
  const fits=()=>ensure(document.documentElement.scrollWidth<=innerWidth&&(!one('dialog')||one('dialog').scrollWidth<=one('dialog').clientWidth),'overflow '+[innerWidth,document.documentElement.scrollWidth,one('dialog')?.clientWidth,one('dialog')?.scrollWidth,window.accuracy,...[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,5).map(e=>e.tagName+'.'+e.className)])
  await wait(600)
  fits()
+ if(parent.document.body.dataset.reload){
+  await tap('.storyOpen[data-place="1"]')
+  has('No private notes yet.')
+  ensure(!document.body.innerText.includes('Page-only note'),'Private note survived refresh')
+  parent.document.body.dataset.test='passed-'+innerWidth
+  return
+ }
  if(innerWidth===838)ensure(one('.quick').offsetHeight<=46,'Filters wrapped')
  if(one('[aria-label="More filters"]'))await tap('[aria-label="More filters"]')
  await tap('.quick .budget>button')
@@ -108,6 +125,16 @@ async function check(){
  await clickSummary('Menu prices')
  has('French toast + tea · ₹150')
  has('Current prices unverified')
+ if(innerWidth===390||innerWidth===1280){
+  await click('Add private note')
+  await click('Save private note');has('Enter a note or amount.')
+  one('textarea[name=note]').value='Page-only note'
+  await click('Save private note');has('Page-only note')
+  ensure(!window.unexpectedWrites,'Pilot note sent to the server')
+  for(const store of [localStorage,sessionStorage]){
+   ensure(!JSON.stringify(store).includes('Page-only note'),'Pilot note persisted in browser storage')
+  }
+ }
  fits()
  await tap('.close')
  async function clickSummary(label){
@@ -133,6 +160,11 @@ async function check(){
  await click('Update preferences')
  ensure(window.writes.at(-1).vote===null,'Over-budget vote not removed on edit')
  has('No priced option')
+ if(innerWidth===390||innerWidth===1280){
+  parent.document.body.dataset.reload='yes'
+  location.replace('/')
+  return
+ }
  parent.document.body.dataset.test='passed-'+innerWidth
 }
 const server=createServer((req,res)=>{
@@ -158,7 +190,7 @@ try{
   try{
    const chrome=spawn(process.platform==='win32'?'C:/Program Files/Google/Chrome/Application/chrome.exe':'google-chrome',[
     '--headless','--disable-background-networking','--no-first-run','--no-default-browser-check','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-    '--user-data-dir='+profile,'--window-size='+width+',850','--virtual-time-budget=18000','--dump-dom','http://127.0.0.1:'+server.address().port+'/frame/'+width
+    '--user-data-dir='+profile,'--window-size='+width+',850','--virtual-time-budget=23000','--dump-dom','http://127.0.0.1:'+server.address().port+'/frame/'+width
    ],{windowsHide:true,stdio:['ignore','pipe','ignore'],timeout:45000})
    let output=''
    chrome.stdout.on('data',chunk=>{output+=chunk})

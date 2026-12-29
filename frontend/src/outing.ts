@@ -55,15 +55,24 @@ export function bucket(ms:number){
  const d=ist(ms),h=d.getUTCHours()
  return ([0,6].includes(d.getUTCDay())?'Weekend':'Weekday')+' '+(h<6?'night':h<12?'morning':h<17?'afternoon':'evening')
 }
+// Apply the feed window again as an open tab ages, including to individual reports.
+export function visibleReports(reports:Report[],now:number){
+ return reports.filter(r=>{
+  const age=now-Date.parse(r.reported_at)
+  return age>=0&&age<30*86400000
+ })
+}
 export function summary(reports:Report[],now=Date.now()){
- const same=reports.filter(r=>Date.parse(r.reported_at)<=now&&bucket(Date.parse(r.reported_at))===bucket(now)).sort((a,b)=>Date.parse(b.reported_at)-Date.parse(a.reported_at))
+ const same=visibleReports(reports,now).filter(r=>bucket(Date.parse(r.reported_at))===bucket(now)).sort((a,b)=>Date.parse(b.reported_at)-Date.parse(a.reported_at))
  const recent=same.filter(r=>now-Date.parse(r.reported_at)<7200000)
  const rows=recent.length?recent:same
  if(!rows.length)return 'No report yet'
  const values=(key:'seating'|'conversation')=>new Set(rows.map(r=>r[key]).filter(Boolean))
  const levels=values('seating'),voices=values('conversation')
- const age=Math.max(0,Math.floor((now-Date.parse(rows[0].reported_at))/60000))
+ const minutesAgo=(r:Report)=>Math.floor((now-Date.parse(r.reported_at))/60000)
+ const newest=minutesAgo(rows[0]),oldest=minutesAgo(rows[rows.length-1])
+ const age=newest===oldest?String(newest):newest+'–'+oldest
  const days=new Set(rows.map(r=>today(Date.parse(r.reported_at)))).size
  const when=recent.length?'Reported '+age+' min ago':'Past reports ('+rows.length+' across '+days+(days===1?' day':' days')+')'
- return when+' · '+(levels.size===1?[...levels][0]:'Seating unknown')+(voices.size?' · '+(voices.size===1?[...voices][0]:'Conversation unknown'):'')
+ return when+' · '+(levels.size===1?[...levels][0]:'Seating unknown')+(voices.size?' · '+(voices.size===1?[...voices][0]:'Conversation unknown'):' · Conversation unknown')
 }
