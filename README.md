@@ -68,13 +68,16 @@ Please read [SECURITY.md](SECURITY.md) before reporting issues.
 
 ## Photo credits
 
-Builds copy only the public files listed in [the reviewed asset manifest](frontend/public-assets.json). The build and pilot test compare SHA-256 fingerprints. A change requires a rights and attribution check before updating the manifest. Keep the Docker allowlist in sync. The pilot serves three Wikimedia Commons photos and their thumbnails locally and crops them to fit with CSS. The images retain their respective licenses. Other listings use category icons. Historical photos may differ from the current storefront.
+Builds copy only the public files listed in [the reviewed asset manifest](frontend/public-assets.json). The build and pilot test compare SHA-256 fingerprints. A change requires a rights and attribution check before updating the manifest. Keep the Docker and gateway allowlists in sync. The pilot serves six Wikimedia Commons photos and their smaller previews locally and crops them to fit with CSS. Each preview retains the original image licence. Four images show dining venues. Two show the malls that house cinemas, with the exterior and year identified on the card. The other nine listings use category icons. Historical photos may differ from the current storefront.
 
 The optional `frontend/private-photos/` folder is excluded from Git. Only an explicit local private-preview build can include those files, under the ignored `frontend/dist-private/`. Never copy or serve a private or older build publicly. Produce a fresh pilot build in `dist-pilot` and run the artifact check above.
 
 - [Roopali Restaurant, FC Road (2012)](https://commons.wikimedia.org/wiki/File:Roopali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 - [Coffee Good Luck in Pune (2025)](https://commons.wikimedia.org/wiki/File:Coffee_Good_Luck_in_Pune_(2025).jpg) by Djknusper, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - [Vaishali Restaurant, FC Road](https://commons.wikimedia.org/wiki/File:Vaishali_Restaurant,_FC_Road.JPG) by Spandanbhatt94, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- [Wadeshwar Indian restuarant, FC Raod (2012)](https://commons.wikimedia.org/wiki/File:Wadeshwar_Indian_restuarant,_FC_Raod.jpg) by Nehakale, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- [Mall R Deccan in Pune by Vaibhav Rane (2012)](https://commons.wikimedia.org/wiki/File:Mall_R_deccan_in_pune_by_vaibhav_rane.JPG) by Ranepictography, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+- [Full view of The Pavillion Mall, Pune (2024)](https://commons.wikimedia.org/wiki/File:Full_view_of_The_Pavillion_Mall,_Pune.jpg) by DesiBoy101, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Planning and privacy
 

@@ -27,7 +27,15 @@
 .sunset .storyText{gap:5px}
 .sunset .storyArea svg{flex-shrink:0}
 .storyText .storyFacts{align-items:baseline}
-.storyFacts span{overflow-wrap:anywhere}
+.storyFacts span{overflow-wrap:anywhere;text-wrap:balance}
+/* Leave room for the save control, even with long names or enlarged type. */
+.tiles .storyOpen:has(.storyPhoto img){padding-top:60px}
+@media(max-width:760px){
+ .tiles .story:not(:first-child) .mallFloor{display:none}
+ .tiles .story:not(:first-child) .storyPhoto:has(img)::after{
+  background:linear-gradient(0deg,#041318 0%,#041318f5 32%,#041318c9 62%,#04131855 82%,transparent)
+ }
+}
 .sunset .storySave[aria-pressed=true]{color:var(--sun);background:#07191df0}
 .sunset .placeGroups{gap:clamp(20px,3vw,36px)}
 /* Typographic covers signal a missing photo without inventing an interior. */

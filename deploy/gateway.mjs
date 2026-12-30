@@ -183,7 +183,7 @@ export function gateway(host,token,upstream='http://127.0.0.1:8787',logFailure=c
    }
    const page=path.split('?')[0]
    const file=page==='/'||/^\/plan\/[a-f0-9]{32}$/.test(page)?'/index.html':path
-   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|social-preview\.png|(goodluck|vaishali|roopali)(?:-card)?\.jpg)$/.test(file))return end(404)
+   if(!/^\/(index\.html|assets\/[\w-]+\.(js|css)|pin\.svg|social-preview\.png|(goodluck|vaishali|roopali|wadeshwar|r-deccan|pavillion)(?:-card)?\.jpg)$/.test(file))return end(404)
    const payload=await asset(file)
    if(file.startsWith('/assets/'))res.setHeader('Cache-Control','public, max-age=31536000, immutable')
    else if(file!=='/index.html')res.setHeader('Cache-Control','public, max-age=3600')

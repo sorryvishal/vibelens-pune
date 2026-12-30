@@ -7,7 +7,7 @@ import {forgetReturn,emailLink,readLink,releaseStartupData,rememberView,resumeVi
 import {refreshListing} from './venues'
 import {useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode} from 'react'
 
-import {ApiError, api, date, money, photos, type Venue, type Detail, type Visit} from './api'
+import {ApiError, api, date, money, photoCredit, photos, type Venue, type Detail, type Visit} from './api'
 import {estimate, rupees} from './budget'
 import {proximity} from './distance'
 import {useNearby} from './useNearby'
@@ -271,7 +271,13 @@ function PhotoCredit({venue}:{venue:Venue}){
   if(!source?.startsWith('https://'))return null
   return <small>{[7,11].includes(id)?'Chain photo':'Listing photo'} · <a href={source} target="_blank" rel="noreferrer">{credit??'District'} ↗</a> · View may have changed</small>
  }
- return <small>{info.year&&info.year+" · "}Photo by <a href={'https://commons.wikimedia.org/wiki/File:'+info.file} target="_blank" rel="noreferrer">{info.author}</a> · <a href={'https://creativecommons.org/licenses/by-sa/'+info.license+'/'} target="_blank" rel="noreferrer">CC BY-SA {info.license}</a> · Resized preview, cropped to fit</small>
+ const credit=photoCredit(info)
+ return <small>{info.subject&&info.subject+' · '}{info.year} · Photo by <a href={credit.source} target="_blank" rel="noreferrer">{info.author}</a> · <a href={credit.url} target="_blank" rel="noreferrer">{credit.label}</a> · Resized preview, cropped to fit</small>
+}
+
+function PhotoSubject({v}:{v:Venue}){
+ const photo=photos[v.name]
+ return photo?.subject?<small>{photo.subject} · {photo.year}</small>:null
 }
 
 function Fare({value,onApply}:{value:string,onApply:(s:string)=>void}){
@@ -508,7 +514,8 @@ export default function App(){
     <span className="storyText">
      <small className="storyArea"><Icon name="pin"/>{v.area}{distance!=null?' · ≈'+distance.toFixed(1)+' km':radius?' · Distance unknown':''}</small>
      <strong>{v.name}</strong>
-     <small>{profiles[v.name]?.[1]}</small>
+     <small className={photos[v.name]?.subject?'mallFloor':undefined}>{profiles[v.name]?.[1]}</small>
+     <PhotoSubject v={v}/>
      <span className="storyFacts"><span>{price}</span><span>{hours(v,now)}</span></span>
     </span>
    </button>
@@ -635,6 +642,7 @@ export default function App(){
      <button className="mOpen" aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})}>
       <VenueMedia v={v} lazy={index>=4}/>
       <span><b>{v.name}</b><small>{v.area} · {categories[v.category]}{distances?.[v.name]!=null?' · '+distances[v.name].toFixed(1)+' km':''}</small>
+       <PhotoSubject v={v}/>
        <span className="mPrice">{total!==null?money(total)+' total / person':v.avg_spend_inr==null?'Price unknown':<>{money(v.avg_spend_inr)} / person <small>+ travel</small></>}</span>
        {limit!==null&&<small className={'budgetState '+status}>{groups[status]}</small>}</span>
      </button>
@@ -698,7 +706,7 @@ export default function App(){
      <div className="cover" onPointerMove={tilt} onPointerLeave={resetTilt} onPointerCancel={resetTilt}><button aria-haspopup="dialog" onClick={e=>view({venue:v,anchor:e.currentTarget})} aria-label={'View '+v.name}><VenueMedia v={v} lazy/></button>
      <span><Icon name="pin"/>{v.area}</span><button className="heart" aria-label={'Save '+v.name} aria-pressed={saved.includes(v.id)} onClickCapture={e=>saveFeedback(e.currentTarget)} onClick={()=>save(saved.includes(v.id)?saved.filter(id=>id!==v.id):[...saved,v.id])}><Icon name="heart"/></button></div>
      <div className="body"><h4>{v.name}</h4><small className={'budgetState '+status}>{groups[status]}{distances?.[v.name]!=null&&' · '+(distances[v.name]<0.1?'Under 100 m':distances[v.name].toFixed(1)+' km away')}</small>
-     <small>{profiles[v.name]?.[1]}</small><Hours venue={v} now={now}/>
+     <small>{profiles[v.name]?.[1]}</small><PhotoSubject v={v}/><Hours venue={v} now={now}/>
      <button className="pick" aria-label={(selected.includes(v.id)?'Selected · Remove from comparison ':'Compare ')+v.name} aria-pressed={selected.includes(v.id)} disabled={selected.length>=2&&!selected.includes(v.id)} onClick={()=>select(selected.includes(v.id)?selected.filter(id=>id!==v.id):[...selected,v.id])}>{selected.includes(v.id)?'✓ Selected':'+ Compare'}</button>
      <div className="costs"><div><small>Venue estimate</small><b>{money(v.avg_spend_inr)}</b></div>
       <Fare key={revision} value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/></div>
@@ -718,7 +726,7 @@ export default function App(){
  {comparing&&<Modal anchor={comparing} close={()=>compare(undefined)}><h2 id="title">Compare places</h2>
  {totals.length===2&&<p className="compareNote" aria-live="polite">{difference===null?'Check venue prices and add both round-trip fares to compare totals.':difference===0?'Both outings cost the same per person.':(difference<0?first:second).v.name+' costs '+money(Math.abs(difference))+' less per person including travel.'}</p>}
  <div className="duo" role="group" aria-label="Per-person cost comparison">{totals.map(({v,total,status})=><section key={v.id}>
- <VenueMedia v={v}/><h3>{v.name}</h3><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
+ <VenueMedia v={v}/><h3>{v.name}</h3><PhotoSubject v={v}/><small>{v.area} · {distances?.[v.name]!=null?distances[v.name].toFixed(1)+' km':'Distance unknown'}</small>
  <Hours venue={v} now={now}/>
  <small>Venue / person</small><b>{money(v.avg_spend_inr)}</b>
  <Fare value={fares[v.id]??''} onApply={s=>change({...fares,[v.id]:s})}/>

@@ -56,6 +56,8 @@ The technical benchmarks are [WCAG 2.2](https://www.w3.org/TR/WCAG22/) and the [
 
 ### Content and source rights
 
+**30 December follow-up.** The [branch ledger](VENUE-SOURCES.md) now records five operator schedule checks and one complete menu recheck. Wadeshwar confirms a 07:00 start on FC Road. The [photo register](../README.md#photo-credits) now covers four dining venues and two mall exteriors. The measurements and original findings below describe the earlier three-image build. Nine listings still lack an approved photograph.
+
 The checked listings cover 12 food or café venues and three cinemas. No invented testimonials, synthetic star ratings or prefilled public check-ins were identified in the shipped seed and UI. This review did not authenticate visitor reports or inspect live private records.
 
 - The [venue ledger](VENUE-SOURCES.md) and `frontend/src/venues.ts` record the 26 December 2026 branch review. Theobroma and TRYST link venue menus. Ten other menus use third-party examples. Dine-in prices remain uncertain. Estimates typically use half the listed price for two. Unknown travel stays unknown. Wadeshwar’s opening hour is disputed. Older schedules describe regular hours. Cinema pins are approximate and R Deccan sources disagree. Regular cinema hours and ticket prices remain unknown. No venue data was rewritten during this phase.

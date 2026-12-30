@@ -1,9 +1,12 @@
 import type {Venue} from './api'
 
 export const checked='2026-12-26T20:20:00+05:30'
+// Only the individual fields below were rechecked. Do not refresh unrelated
+// prices, coordinates or the database timestamps on an operator-hours lookup.
+const reviewed='2026-12-30'
 type Listing={
  name:string,source:string,forTwo:number,hoursSource:string,hours:[string,string][],
- menu:string,dated:string,items:[string,number][]
+ menu:string,dated:string,items:[string,number][],hoursReviewed?:string,menuReviewed?:string
 }
 // Sunday first, Pune time. The source identifies a particular branch.
 // Price examples are never used as average spend or a promised dine-in rate.
@@ -24,12 +27,12 @@ export const listings:Listing[]=[
   menu:"https://magicpin.in/Pune/Fc-Road/Restaurant/Roopali-Restaurant/store/8287a",dated:"",
   items:[["Potato bhaji",30],["Sambar (one plate)",40]]},
  {name:"Wadeshwar",source:"https://www.district.in/dining/pune/wadeshwar-fc-road",forTwo:500,
-  hoursSource:"https://www.district.in/dining/pune/wadeshwar-fc-road",
+  hoursSource:"https://wadeshwar.com/contact-us-for-best-food-in-pune/",hoursReviewed:reviewed,
   hours:[["07:00","23:00"],["07:00","23:00"],["07:00","23:00"],["07:00","23:00"],["07:00","23:00"],["07:00","23:00"],["07:00","23:00"]],
   menu:"https://magicpin.in/Pune/Deccan-Gymkhana/Restaurant/Wadeshwar/store/82891",dated:"",
   items:[["Bhajani thalipeeth (2)",132],["Thalipeeth with veggies",135]]},
  {name:"Cafe Kathaa",source:"https://www.district.in/dining/pune/cafe-kathaa-fc-road",forTwo:1500,
-  hoursSource:"https://cafekathaa.com/catalog/29934",
+  hoursSource:"https://cafekathaa.com/catalog/29934",hoursReviewed:reviewed,
   hours:[["08:00","22:30"],["08:00","22:30"],["08:00","22:30"],["08:00","22:30"],["08:00","22:30"],["08:00","22:30"],["08:00","22:30"]],
   menu:"https://indiarestros.com/r/cafe-kathaa-fc-road-e7fa0yf654/menu",dated:"12 Oct 2026",
   items:[["Mexican rice and beans bowl",299],["Mushroom xacuti and ghee rice bowl",299]]},
@@ -49,12 +52,12 @@ export const listings:Listing[]=[
   menu:"https://indiarestros.com/r/durga-cafe-kothrud-6app2zd8fd",dated:"",
   items:[["Misal pav",140],["Masala dosa",168]]},
  {name:"Theobroma",source:"https://www.district.in/dining/pune/theobroma-kothrud",forTwo:500,
-  hoursSource:"https://order.theobroma.in/store-locator/pune/kothrud-pune",
+  hoursSource:"https://theobroma.in/store-locator/pune/kothrud-pune",hoursReviewed:reviewed,
   hours:[["09:00","23:00"],["09:00","23:00"],["09:00","23:00"],["09:00","23:00"],["09:00","23:00"],["09:00","23:00"],["09:00","23:00"]],
   menu:"https://theobroma.in/order/kothrud-pune",dated:"official",
   items:[["Overload brownie (1)",135],["Hot chocolate (250 ml)",195]]},
  {name:"Third Wave Coffee",source:"https://www.district.in/dining/pune/third-wave-coffee-fc-road",forTwo:800,
-  hoursSource:"https://stores.thirdwavecoffeeroasters.com/store-pages/third-wave-coffee-fc-road-pune",
+  hoursSource:"https://stores.thirdwavecoffeeroasters.com/store-pages/third-wave-coffee-fc-road-pune",hoursReviewed:reviewed,
   hours:[["08:00","03:00"],["08:00","03:00"],["08:00","03:00"],["08:00","03:00"],["08:00","03:00"],["08:00","03:00"],["08:00","03:00"]],
   menu:"https://magicpin.in/Pune/Fc-Road/Restaurant/Third-Wave-Coffee/store/163b460/delivery",dated:"Sep 2026 · delivery",
   items:[["Espresso Turbo Tonic",345],["Punchy Peach Espresso Tonic",365]]},
@@ -64,9 +67,9 @@ export const listings:Listing[]=[
   menu:"https://indiarestros.com/r/cafe-black-cat-and-wolf-deccan-gymkhana-pjp21cwqr6/menu",dated:"12 Oct 2026",
   items:[["Breakfast platter",320],["Chocolate pancakes",320]]},
  {name:"TRYST Café & Diner",source:"https://www.district.in/dining/pune/tryst-caf%C3%A9-diner-shivaji-nagar",forTwo:1600,
-  hoursSource:"https://www.trystcafediner.com/",
+  hoursSource:"https://www.trystcafediner.com/",hoursReviewed:reviewed,
   hours:[["10:30","23:00"],["10:30","22:30"],["10:30","22:30"],["10:30","22:30"],["10:30","22:30"],["10:30","23:00"],["10:30","23:00"]],
-  menu:"https://www.trystcafediner.com/",dated:"official",
+  menu:"https://www.trystcafediner.com/",dated:"official",menuReviewed:reviewed,
   items:[["Cappuccino",179],["Cold coffee",229]]}
 ]
 export const cinemas:Record<string,{point:readonly [number,number],source:string,reference:string}>={
@@ -83,6 +86,12 @@ export const cinemas:Record<string,{point:readonly [number,number],source:string
 export const alternateDeccan={point:[18.5176,73.8416] as const,source:'https://locatecinemas.com/cinemas/india/pune/city-pride-multiplex-deccan-c0453896/'}
 export function listingFor(v:Venue){
  return listings.find(l=>l.source===v.source&&l.name===v.name)
+}
+// A local edit can retain the original timestamp. Never attach a public
+// source to a different schedule, even when the venue and timestamp match.
+export function matchesPublishedHours(v:Venue,l:Listing){
+ return v.source===l.source&&v.name===l.name&&Date.parse(v.hours_checked_at??'')===Date.parse(checked)&&
+  JSON.stringify(v.weekly_hours)===JSON.stringify(l.hours.map(pair=>[pair]))
 }
 function previousHours(l:Listing){
  return l.hours.map((pair,day)=>{

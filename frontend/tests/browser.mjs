@@ -78,6 +78,10 @@ async function measureView(label){
   assert((await js('document.title')).startsWith(label),label+' title '+w)
   if(label==='Places in Pune')assert(await js(`[...document.querySelectorAll('.tiles .categoryMark svg')].every(icon=>
    icon.getBoundingClientRect().bottom<=icon.closest('.storyOpen').querySelector('.storyText').getBoundingClientRect().top+1)`),'Fallback overlaps caption at '+w)
+  if(label==='Places in Pune')assert(await js(`[...document.querySelectorAll('.tiles .story')].every(card=>{
+   const box=selector=>card.querySelector(selector).getBoundingClientRect()
+   return box('.storyArea').top>=Math.max(box('.storyLabel').bottom,box('.storySave').bottom)+4
+  })`),'Featured caption too close to category or save button at '+w)
  }
 }
 async function keyboardRing(selector){
@@ -185,10 +189,35 @@ await width(1366,1080)
 assert.equal(await js('document.querySelectorAll(".tiles .storyOpen,.placeRows .storyOpen").length'),15)
 assert.equal(await js('new Set([...document.querySelectorAll("#picks [data-place]")].map(e=>e.dataset.place)).size'),15)
 assert.deepEqual(await js('[...document.querySelectorAll(".tiles .storyOpen")].map(e=>e.dataset.category)'),['food','cafe','movie'])
-assert.equal(await js('document.querySelectorAll("#picks img").length'),3)
+assert.deepEqual(await js('[...document.querySelectorAll("#picks img")].map(i=>i.getAttribute("src")).sort()'),
+ ['goodluck','pavillion','r-deccan','roopali','vaishali','wadeshwar'].map(n=>'/'+n+'-card.jpg'))
 assert(await js('[...document.querySelectorAll(".tiles img")].every(i=>i.loading==="eager") && [...document.querySelectorAll(".placeRows img")].every(i=>i.loading==="lazy")'))
 assert(!requests.some(r=>r.url.includes('/assets/nearby-')))
 await checkImages('#picks img')
+for(const [file,subject,author,license] of [
+ ['r-deccan','Mall exterior · 2012','Ranepictography','by-sa/3.0'],
+ ['pavillion','Mall exterior · 2024','DesiBoy101','by/4.0'],
+ ['wadeshwar','2012','Nehakale','by-sa/3.0']
+]){
+ const selector='#picks .storyOpen:has(img[src="/'+file+'-card.jpg"])'
+ if(file!=='wadeshwar')assert((await js('document.querySelector('+JSON.stringify(selector)+').innerText')).includes(subject))
+ await tap(selector)
+ await expectText(subject+' · Photo by '+author)
+ assert.equal(await js('document.querySelector("dialog .detailMedia img").getAttribute("src")'),'/'+file+'.jpg')
+ assert.equal(await js('document.querySelector(\'dialog a[href*="creativecommons.org"]\').href'),'https://creativecommons.org/licenses/'+license+'/')
+ await checkImages('dialog .detailMedia img')
+ if(file==='wadeshwar'){
+  await tap('dialog .visitInfo details:first-child summary')
+  await expectText('Sun · 07:00–23:00')
+  await expectText('Checked 30 Dec 2026')
+  await expectText('Confirm before an early visit.')
+  assert.equal(await js('document.querySelector("dialog .visitInfo details a").hostname'),'wadeshwar.com')
+  await tap('dialog .visitInfo details:nth-child(2) summary')
+  await expectText('Current prices unverified.')
+  assert((await js('document.querySelector("dialog .visitInfo details:nth-child(2)").innerText')).includes('Checked 26 Dec 2026'))
+ }
+ await fits();await tap('.close');await delay(300)
+}
 await click('Desserts')
 await expectText('Theobroma')
 assert(await js('[...document.querySelectorAll(".searchRows .storyText")].every(e=>e.textContent.includes("Desserts"))'),'Cuisine shortcut returned unrelated places')
@@ -363,6 +392,21 @@ await js(`document.querySelector('.clearQuery').click()`)
 assert(await js(`document.activeElement.matches('.find input') && !document.activeElement.value && !!document.querySelector('.dissolve[aria-hidden=true]')`))
 await delay(330)
 assert(await js('!document.querySelector(".dissolve")'))
+await fill('.find input','old search')
+assert(await js(`(()=>{
+ const input=document.querySelector('.find input')
+ document.querySelector('.clearQuery').click()
+ if(!document.querySelector('.dissolve'))return false
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'tea')
+ input.dispatchEvent(new Event('input',{bubbles:true}))
+ return !document.querySelector('.dissolve')
+})()`),'Typing again must remove the previous search text immediately')
+assert(await js(`(()=>{
+ document.querySelector('.clearQuery').click()
+ if(!document.querySelector('.dissolve'))return false
+ window.dispatchEvent(new Event('resize'))
+ return !document.querySelector('.dissolve')
+})()`),'A resized search field must discard the old overlay geometry')
 for(const [w,h] of [[838,729],[390,844],[320,700]]){
  await width(w,h)
  await js("document.querySelector('.find input').focus()")

@@ -24,9 +24,6 @@ function label(time:string){
 export function hours(v:Venue,now=Date.now()){
  const checked=Date.parse(v.hours_checked_at??'')
  if(!Number.isFinite(checked)||checked>now)return 'Hours unknown'
- // Published FC Road opening times differ by an hour.
- if(v.source==='https://www.district.in/dining/pune/wadeshwar-fc-road'&&
-    checked===Date.parse('2026-12-26T20:20:00+05:30')&&ist(now).getUTCHours()===7)return 'Hours unknown'
  const text=schedule(v,now)
  if(text==='Hours unknown')return text
  if(today(checked)===today(now))return text

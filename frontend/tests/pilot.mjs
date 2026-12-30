@@ -14,7 +14,7 @@ const root=fileURLToPath(new URL('../',import.meta.url))
 const dist=resolve(root,process.argv[2]||'dist')
 assert([resolve(root,'dist'),resolve(root,'dist-pilot')].includes(dist),'Expected a pilot output directory')
 const files=new Map()
-const originals=['goodluck.jpg','roopali.jpg','vaishali.jpg']
+const originals=['goodluck.jpg','roopali.jpg','vaishali.jpg','wadeshwar.jpg','r-deccan.jpg','pavillion.jpg']
 const photos=originals.flatMap(name=>[name,name.replace('.jpg','-card.jpg')])
 for(const item of readdirSync(dist,{recursive:true,withFileTypes:true})){
  const path=resolve(item.parentPath,item.name)

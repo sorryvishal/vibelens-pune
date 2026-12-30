@@ -1,7 +1,7 @@
 import {FeedbackForm} from './motion/validation'
 import {burst} from './motion/effects'
 import {Check,Success,Swap} from './motion/Feedback'
-import {checked,listingFor,cinemas,alternateDeccan} from './venues'
+import {checked,listingFor,matchesPublishedHours,cinemas,alternateDeccan} from './venues'
 import {NoticeLink} from './Notices'
 import {useEffect,useId,useState} from 'react'
 import {api,ApiError,date,money,type Venue} from './api'
@@ -14,16 +14,18 @@ export function Hours({venue:v,now}:{venue:Venue,now:number}){
 export function Schedule({venue:v}:{venue:Venue}){
  const listing=listingFor(v)
  const cinema=v.category==='movie'?cinemas[v.name]:undefined
- const sourced=listing&&Date.parse(v.hours_checked_at??'')===Date.parse(checked)
+ const sourced=listing&&matchesPublishedHours(v,listing)
+ const hoursChecked=sourced?listing.hoursReviewed??checked:v.hours_checked_at
  const link=(url:string,label:string)=><a href={url} target="_blank" rel="noopener noreferrer">{label} ↗</a>
  return <>
  {v.weekly_hours&&<details><summary>Weekly hours · IST</summary>
  {v.weekly_hours.map((periods,i)=><p key={i}>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]} · {periods.map(([start,end])=>start+'–'+end+(end<start?' next day':'')).join(', ')||'Closed'}</p>)}
- <small>{sourced?link(listing.hoursSource,listing.hoursSource===v.source?'District':'Venue website'):'Stored schedule'} · {v.hours_checked_at&&Number.isFinite(Date.parse(v.hours_checked_at))?'Checked '+date(v.hours_checked_at):'Check date unknown'}. Holiday hours can differ.</small></details>}
- {sourced&&v.name==='Wadeshwar'&&<small>Opening time disputed. District lists 7 am and {link(listing.menu,'Magicpin')} lists 8 am. Confirm before an early visit.</small>}
+ <small>{sourced?link(listing.hoursSource,listing.hoursSource===v.source?'District':'Venue website'):'Stored schedule'} · {hoursChecked&&Number.isFinite(Date.parse(hoursChecked))?'Checked '+date(hoursChecked):'Check date unknown'}. Holiday hours can differ.</small>
+ {sourced&&v.name==='Wadeshwar'&&<p>Wadeshwar and {link(listing.source,'District')} list 7 am. {link(listing.menu,'Magicpin')} lists 8 am. Confirm before an early visit.</p>}
+ </details>}
  {listing&&<details><summary>Menu prices · examples</summary>
   {listing.items.map(([item,price])=><p key={item}>{item} · {money(price)}</p>)}
-  <small>{listing.dated==='official'?'Venue menu.':listing.dated?'Older listing · '+listing.dated+'. Current prices unverified.':'Undated third-party listing. Current prices unverified.'} Dine-in prices may differ. {link(listing.menu,'Menu source')} · Checked {date(checked)}</small>
+  <small>{listing.dated==='official'?'Venue menu.':listing.dated?'Older listing · '+listing.dated+'. Current prices unverified.':'Undated third-party listing. Current prices unverified.'} Dine-in prices may differ. {link(listing.menu,'Menu source')} · Checked {date(listing.menuReviewed??checked)}</small>
  </details>}
  {cinema&&<details><summary>Location sources</summary>
   <small>Approximate venue pin · {date(checked)} · {link(cinema.source,'Coordinates')} · {link(cinema.reference,'Cross-check')}</small>

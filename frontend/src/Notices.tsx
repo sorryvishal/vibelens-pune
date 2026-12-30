@@ -1,5 +1,5 @@
 import {createContext,useContext,type ReactNode} from 'react'
-import {photos} from './api'
+import {photoCredit,photos} from './api'
 
 const titles={
  privacy:'Privacy notice',
@@ -93,10 +93,13 @@ function Credits(){
  return <>
   <h3>Venue photos</h3>
   <p>Historical images from Wikimedia Commons. Previews are resized and cropped to fit. The original licences apply to the photos.</p>
-  {Object.entries(photos).map(([name,photo])=><p key={name}>
-   <Source href={'https://commons.wikimedia.org/wiki/File:'+photo.file}>{name}</Source>
-   {' · '}{photo.year} · {photo.author} · <Source href={'https://creativecommons.org/licenses/by-sa/'+photo.license+'/'}>CC BY-SA {photo.license}</Source>
-  </p>)}
+  {Object.entries(photos).map(([name,photo])=>{
+   const credit=photoCredit(photo)
+   return <p key={name}>
+    <Source href={credit.source}>{name}</Source>
+    {photo.subject&&' · '+photo.subject} · {photo.year} · {photo.author} · <Source href={credit.url}>{credit.label}</Source>
+   </p>
+  })}
   <h3>Places and distances</h3>
   <p>Open a venue for dated listing and menu sources. Dining estimates generally use half the listed price for two. Cinema pins are approximate and ticket prices depend on the screening.</p>
   <p>The local city index uses <Source href="https://download.geonames.org/export/dump/">GeoNames cities15000</Source> under <Source href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</Source>. The data was filtered to India, excluding PPLX entries, with rounded coordinates.</p>

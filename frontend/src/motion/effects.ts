@@ -93,5 +93,19 @@ export function dissolve(input:HTMLInputElement){
   const a=play(part,[{opacity:1,filter:'blur(0)',transform:'translateY(0)'},{opacity:0,filter:'blur(6px)',transform:'translateY(-4px)'}],260,'ease-out',Math.min(12,i)*25)
   if(a)a.finished.then(()=>part.style.opacity='0',()=>{})
  }
- Promise.allSettled(overlay.getAnimations({subtree:true}).map(a=>a.finished)).then(()=>overlay.remove())
+ // The overlay is a snapshot of the old text and the old input geometry.
+ // Retire it immediately when either changes, including on mobile rotation.
+ const animations=overlay.getAnimations({subtree:true})
+ const events=new AbortController()
+ const clear=()=>{
+  events.abort()
+  overlay.remove()
+ }
+ const interrupt=()=>{
+  clear()
+  for(const animation of animations)animation.cancel()
+ }
+ input.addEventListener('input',interrupt,{signal:events.signal})
+ window.addEventListener('resize',interrupt,{signal:events.signal})
+ Promise.allSettled(animations.map(a=>a.finished)).then(clear)
 }

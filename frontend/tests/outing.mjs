@@ -42,7 +42,7 @@ assert.equal(summary([report],stamp('17:05')),'No report yet')
 console.log('Schedule freshness, future reports and single-day evidence passed')
 
 import {readFileSync} from 'node:fs'
-import {listings,checked,refreshListing} from '../src/venues.ts'
+import {listings,checked,refreshListing,matchesPublishedHours} from '../src/venues.ts'
 const sql=readFileSync(new URL('../../backend/seeds/pune.sql',import.meta.url),'utf8')
 assert.equal(listings.length,12)
 for(const l of listings){
@@ -68,6 +68,19 @@ const manual={...previous,avg_spend_inr:700,weekly_hours:[]}
 assert.deepEqual(refreshListing(manual),manual)
 console.log('All 12 menu and schedule records, overnight and weekend hours, safe refresh passed')
 
-const wadeshwar={...schedule('Wadeshwar'),source:listings.find(l=>l.name==='Wadeshwar').source}
-assert.equal(hours(wadeshwar,at('27T07:30')),'Hours unknown')
-assert(scheduledNow(wadeshwar,at('27T08:00')))
+const fc=listings.find(l=>l.name==='Wadeshwar')
+const wadeshwar={...schedule(fc.name),name:fc.name,source:fc.source}
+assert.equal(new URL(fc.hoursSource).hostname,'wadeshwar.com')
+assert.equal(fc.hoursReviewed,'2026-12-30')
+assert.equal(fc.menuReviewed,undefined)
+assert.equal(scheduledNow(wadeshwar,at('30T06:59')),false)
+assert.equal(hours(wadeshwar,at('30T07:00')),'Scheduled until 11:00 pm')
+assert(scheduledNow(wadeshwar,at('30T07:30')))
+assert.equal(scheduledNow(wadeshwar,at('30T23:00')),false)
+assert(matchesPublishedHours(wadeshwar,fc))
+for(const edit of [{name:'Another branch'},{hours_checked_at:'2026-12-29'},{weekly_hours:Array(7).fill([['08:00','23:00']])}]){
+ const changed={...wadeshwar,...edit}
+ assert.equal(matchesPublishedHours(changed,fc),false)
+ assert.deepEqual(refreshListing(changed),changed)
+}
+console.log('Operator schedule boundaries and manual schedule attribution passed')

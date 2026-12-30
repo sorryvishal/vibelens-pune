@@ -4,18 +4,20 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {randomBytes} from 'node:crypto'
 import {gateway} from './gateway.mjs'
-import {mkdtemp,copyFile,unlink,rmdir} from 'node:fs/promises'
+import {mkdtemp,copyFile,readFile,unlink,rmdir} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
 test('public preview uses the configured origin and never includes invitation data',async t=>{
  const dist=await mkdtemp(join(tmpdir(),'vl-preview-'))
- const files=['index.html','social-preview.png']
+ const manifest=JSON.parse(await readFile(new URL('../frontend/public-assets.json',import.meta.url),'utf8'))
+ const photos=Object.keys(manifest).filter(name=>name.endsWith('.jpg'))
+ const files=['index.html','social-preview.png',...photos]
  t.after(async()=>{
   for(const name of files)await unlink(join(dist,name))
   await rmdir(dist)
  })
- for(const name of files)await copyFile(new URL('../frontend/'+(name.endsWith('.png')?'public/':'')+name,import.meta.url),join(dist,name))
+ for(const name of files)await copyFile(new URL('../frontend/'+(name==='index.html'?'':'public/')+name,import.meta.url),join(dist,name))
  let handle
  const server=createServer((req,res)=>handle(req,res)).listen(0,'127.0.0.1')
  t.after(()=>server.close())
@@ -44,6 +46,12 @@ test('public preview uses the configured origin and never includes invitation da
  assert.equal(image.headers.get('content-type'),'image/png')
  assert.equal(Buffer.from(await image.arrayBuffer()).readUInt32BE(16),1200)
  assert.equal((await read('/unknown.png')).status,404)
+ for(const name of photos){
+  const response=await read('/'+name)
+  assert.equal(response.status,200,name)
+  assert.equal(response.headers.get('content-type'),'image/jpeg')
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),await readFile(join(dist,name)))
+ }
 })
 
 test('account origin, CSRF, service and browser credentials stay separate',async t=>{

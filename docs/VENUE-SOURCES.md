@@ -1,4 +1,20 @@
-# Pune branch evidence · 26 December 2026 IST
+# Pune branch evidence
+
+## Operator checks · 30 December 2026 IST
+
+The published hours below agree with the saved weekly schedules. Only display the operator attribution and newer check date for a matching branch, source, stored timestamp and exact weekly schedule. The original price estimates, check dates for other fields and manual edits stay unchanged. These checks establish regular hours, not live availability.
+
+| Branch | Regular hours in Pune | Evidence |
+|---|---|---|
+| Wadeshwar, FC Road | 07:00–23:00 | [Operator, FC Road row](https://wadeshwar.com/contact-us-for-best-food-in-pune/) and [District](https://www.district.in/dining/pune/wadeshwar-fc-road) agree. [Magicpin](https://magicpin.in/Pune/Deccan-Gymkhana/Restaurant/Wadeshwar/store/82891) previously showed 08:00. The operator takes precedence. |
+| Cafe Kathaa, FC Road | 08:00–22:30 | [Venue schedule](https://cafekathaa.com/catalog/29934) |
+| Theobroma, Kothrud | 09:00–23:00 | [Branch locator](https://theobroma.in/store-locator/pune/kothrud-pune). The [order page](https://theobroma.in/order/kothrud-pune) still listed the ₹135 brownie in indexed results. Both prices could not be reconfirmed together, so the menu keeps its earlier date. |
+| Third Wave Coffee, FC Road | 08:00–03:00 the following day | [Branch locator](https://stores.thirdwavecoffeeroasters.com/store-pages/third-wave-coffee-fc-road-pune) |
+| TRYST Café & Diner, FC Road | Mon–Thu 10:30–22:30, Fri–Sun 10:30–23:00 | [Venue hours and drink menu](https://www.trystcafediner.com/). Rechecked cappuccino ₹179 and cold coffee ₹229. |
+
+See [photo credits](../README.md#photo-credits) for historical images, licences and attribution. The two cinema images show mall exteriors. Screenings, admission charges and current interior conditions remain unverified.
+
+## Source snapshot · 26 December 2026 IST
 
 Online check date, not a visit or a guarantee. All times are recurring local schedules. The links below are references only. The website makes no background queries to these sources.
 
